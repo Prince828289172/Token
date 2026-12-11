@@ -1,0 +1,36 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Background circle -->
+    <path
+        android:fillColor="#0F0C29"
+        android:pathData="M54,54m-54,0a54,54 0,1 1,108 0a54,54 0,1 1,-108 0" />
+
+    <!-- Gold ring -->
+    <path
+        android:fillColor="#FFD700"
+        android:pathData="M54,54m-44,0a44,44 0,1 1,88 0a44,44 0,1 1,-88 0" />
+
+    <!-- Inner dark -->
+    <path
+        android:fillColor="#0F0C29"
+        android:pathData="M54,54m-38,0a38,38 0,1 1,76 0a38,38 0,1 1,-76 0" />
+
+    <!-- Key circle -->
+    <path
+        android:fillColor="#FF69B4"
+        android:pathData="M42,54 a10,10 0 1,0 20,0 a10,10 0 1,0 -20,0 z" />
+
+    <!-- Key hole -->
+    <path
+        android:fillColor="#0F0C29"
+        android:pathData="M47,54 a5,5 0 1,0 10,0 a5,5 0 1,0 -10,0 z" />
+
+    <!-- Key stem -->
+    <path
+        android:fillColor="#FFD700"
+        android:pathData="M62,52 L80,52 L80,56 L76,56 L76,60 L72,60 L72,56 L68,56 L68,60 L64,60 L64,56 L62,56 z" />
+</vector>
