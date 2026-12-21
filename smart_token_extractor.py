@@ -27,7 +27,7 @@ except ImportError:
     sys.exit()
 
 # ===========================================
-# ORIGINAL CLASSES (UNCHANGED)
+# ORIGINAL CLASSES
 # ===========================================
 
 class FacebookPasswordEncryptor:
@@ -289,7 +289,6 @@ class FacebookLogin:
                 error_data = err.get('error_data', {})
                 msg = err.get('message', '')
 
-                # CHECKPOINT DETECT
                 if error_data.get('checkpoint_required') or 'checkpoint' in msg.lower():
                     return {
                         'success': False,
@@ -298,10 +297,9 @@ class FacebookLogin:
                         'checkpoint_url': error_data.get('checkpoint_url'),
                         'error_user_msg': err.get('error_user_msg'),
                         'error_code': err.get('code'),
-                        'action_required': 'FB app / WhatsApp / email check karo, approve karo, ya cookie login use karo'
+                        'action_required': 'FB app / WhatsApp / email check karo, ya cookie login use karo'
                     }
 
-                # 2FA
                 if 'login_first_factor' in error_data and 'uid' in error_data:
                     return self._handle_2fa_manual(error_data)
 
@@ -320,7 +318,7 @@ class FacebookLogin:
 
 
 # ===========================================
-# SMART TOKEN EXTRACTOR (original)
+# SMART TOKEN EXTRACTOR
 # ===========================================
 
 class SmartTokenExtractor:
@@ -453,13 +451,12 @@ class SmartTokenExtractor:
 
 
 # ===========================================
-# COOKIE TOKEN EXTRACTOR (NEW)
+# COOKIE TOKEN EXTRACTOR (FIXED)
 # ===========================================
 
 class CookieTokenExtractor:
-    """Cookies se token nikaalo — checkpoint/2FA bypass."""
-
-    UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+    DESKTOP_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+    MOBILE_UA = "Mozilla/5.0 (Linux; Android 13; 23113RKC6C) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
 
     def __init__(self, cookie_string):
         self.cookie_string = cookie_string.strip()
@@ -474,6 +471,20 @@ class CookieTokenExtractor:
                 self.cookies[k.strip()] = v.strip()
         return self.cookies
 
+    def _extract_token_from_html(self, text):
+        patterns = [
+            r'"accessToken":"(EAA[^"]+)"',
+            r'"access_token":"(EAA[^"]+)"',
+            r'accessToken\\":\\"(EAA[^\\"]+)',
+            r'access_token\\":\\"(EAA[^\\"]+)',
+            r'"token":"(EAA[^"]+)"',
+        ]
+        for pat in patterns:
+            m = re.search(pat, text)
+            if m:
+                return m.group(1).replace('\\', '')
+        return None
+
     def extract(self):
         self.parse()
         if 'c_user' not in self.cookies or 'xs' not in self.cookies:
@@ -485,66 +496,98 @@ class CookieTokenExtractor:
 
         uid = self.cookies['c_user']
         xs_raw = self.cookies['xs']
-        xs_decoded = urllib.parse.unquote(xs_raw)
+
+        # Mobile cookies detect
+        is_mobile = any(k in self.cookies for k in ('wd', 'm_pixel_ratio'))
+        ua = self.MOBILE_UA if is_mobile else self.DESKTOP_UA
+
+        # Full cookies forward karo
+        send_cookies = dict(self.cookies)
+        headers = {
+            'User-Agent': ua,
+            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+            'Accept-Language': 'en-US,en;q=0.9',
+        }
 
         access_token = None
 
-        # Method 1: /fbml/oauth/access_token
+        # Method 1: Facebook Homepage HTML
         try:
             r = requests.get(
-                'https://www.facebook.com/fbml/oauth/access_token',
-                params={
-                    'app_id': '350685531728',
-                    'redirect_uri': 'fbconnect://success',
-                    'response_type': 'token',
-                    'return_format': 'json'
-                },
-                cookies={'c_user': uid, 'xs': xs_raw},
-                headers={'User-Agent': self.UA},
-                timeout=15
+                'https://www.facebook.com/home.php',
+                cookies=send_cookies,
+                headers=headers,
+                timeout=20,
+                allow_redirects=True
             )
-            text = r.text
-            if text.startswith('for(;;);'):
-                text = text[9:]
-            parsed = json.loads(text)
-            access_token = parsed.get('access_token')
-            self.attempts.append({'method': 'fbml_oauth', 'status': 'success' if access_token else 'empty'})
+            access_token = self._extract_token_from_html(r.text)
+            self.attempts.append({
+                'method': 'homepage_html',
+                'status': 'success' if access_token else f'failed ({r.status_code})'
+            })
         except Exception as e:
-            self.attempts.append({'method': 'fbml_oauth', 'status': f'error: {e}'})
+            self.attempts.append({'method': 'homepage_html', 'status': f'error: {e}'})
 
-        # Method 2: xs as direct access token (decoded)
-        if not access_token:
-            try:
-                r = requests.get(
-                    'https://graph.facebook.com/me',
-                    params={'access_token': xs_decoded, 'fields': 'id,name'},
-                    timeout=10
-                )
-                if r.status_code == 200 and 'id' in r.json():
-                    access_token = xs_decoded
-                    self.attempts.append({'method': 'xs_direct', 'status': 'success'})
-                else:
-                    self.attempts.append({'method': 'xs_direct', 'status': 'failed'})
-            except Exception as e:
-                self.attempts.append({'method': 'xs_direct', 'status': f'error: {e}'})
-
-        # Method 3: business endpoint
+        # Method 2: Business Locations
         if not access_token:
             try:
                 r = requests.get(
                     'https://business.facebook.com/business_locations',
-                    cookies={'c_user': uid, 'xs': xs_raw},
-                    headers={'User-Agent': self.UA},
-                    timeout=15
+                    cookies=send_cookies,
+                    headers=headers,
+                    timeout=20
                 )
-                m = re.search(r'"accessToken":"([^"]+)"', r.text)
-                if m:
-                    access_token = m.group(1)
-                    self.attempts.append({'method': 'business_endpoint', 'status': 'success'})
-                else:
-                    self.attempts.append({'method': 'business_endpoint', 'status': 'failed'})
+                access_token = self._extract_token_from_html(r.text)
+                self.attempts.append({
+                    'method': 'business_locations',
+                    'status': 'success' if access_token else 'failed'
+                })
             except Exception as e:
-                self.attempts.append({'method': 'business_endpoint', 'status': f'error: {e}'})
+                self.attempts.append({'method': 'business_locations', 'status': f'error: {e}'})
+
+        # Method 3: Ads Manager
+        if not access_token:
+            try:
+                r = requests.get(
+                    'https://adsmanager.facebook.com/adsmanager/manage/campaigns',
+                    cookies=send_cookies,
+                    headers=headers,
+                    timeout=20
+                )
+                access_token = self._extract_token_from_html(r.text)
+                self.attempts.append({
+                    'method': 'adsmanager',
+                    'status': 'success' if access_token else 'failed'
+                })
+            except Exception as e:
+                self.attempts.append({'method': 'adsmanager', 'status': f'error: {e}'})
+
+        # Method 4: mbasic / m.facebook fallback
+        if not access_token:
+            try:
+                r = requests.get(
+                    'https://m.facebook.com/home.php',
+                    cookies=send_cookies,
+                    headers=headers,
+                    timeout=20
+                )
+                access_token = self._extract_token_from_html(r.text)
+                self.attempts.append({
+                    'method': 'mbasic_html',
+                    'status': 'success' if access_token else 'failed'
+                })
+            except Exception as e:
+                self.attempts.append({'method': 'mbasic_html', 'status': f'error: {e}'})
+
+        # Token nahi mila -> proper error
+        if not access_token:
+            return {
+                'success': False,
+                'error': 'EAA token nahi mila — cookies expire hain ya datr/sb missing hai. Fresh cookies lo (poori cookie string paste karo).',
+                'uid': uid,
+                'attempts': self.attempts,
+                'note': 'Full cookie string paste karo: datr, sb, c_user, xs, fr sab ke saath'
+            }
 
         result = {
             'success': True,
@@ -554,17 +597,10 @@ class CookieTokenExtractor:
             'cookies': {'c_user': uid, 'xs': xs_raw},
             'access_token': access_token,
             'attempts': self.attempts,
-            'original_token': None,
-        }
-
-        if not access_token:
-            result['note'] = 'Cookies valid hain lekin token extract nahi hua — xs ko direct use kar sakte ho'
-            return result
-
-        # Token wrapper
-        result['original_token'] = {
-            'access_token': access_token,
-            'token_prefix': FacebookAppTokens.extract_token_prefix(access_token)
+            'original_token': {
+                'access_token': access_token,
+                'token_prefix': FacebookAppTokens.extract_token_prefix(access_token)
+            }
         }
 
         # Long-lived conversion
@@ -589,12 +625,11 @@ class CookieTokenExtractor:
             pass
 
         # Token info
-        token_for_info = long_lived or access_token
         try:
             info = requests.get(
                 'https://graph.facebook.com/debug_token',
                 params={
-                    'input_token': token_for_info,
+                    'input_token': long_lived or access_token,
                     'access_token': '350685531728|62f8ce9f74b12f84c123cc23437a4a32',
                 }, timeout=10
             )
@@ -608,7 +643,7 @@ class CookieTokenExtractor:
             fb = FacebookLogin.__new__(FacebookLogin)
             fb.convert_token_to = FacebookAppTokens.get_all_app_keys()
             for app_key in fb.convert_token_to:
-                conv = fb._convert_token(token_for_info, app_key)
+                conv = fb._convert_token(long_lived or access_token, app_key)
                 if conv:
                     converted[app_key] = conv
         except Exception:
@@ -1004,12 +1039,11 @@ input:checked + .slider:before { transform: translateX(24px); }
             </button>
         </form>
 
-        <!-- 🍪 NEW: COOKIE LOGIN SECTION -->
         <div class="cookie-section">
             <h3>🍪 <b>Cookie Login</b> <span style="font-size:0.7rem; color:#ffd700; margin-left:8px;">(Checkpoint bypass)</span></h3>
             <p style="font-size:0.72rem; color:#c8c8d8; margin-bottom:10px; line-height:1.5;">
                 Browser se <b style="color:#00e5ff;">c_user</b> aur <b style="color:#00e5ff;">xs</b> cookies copy karke paste karo.
-                <br><span style="color:#ffd700;">💡</span> Chrome → F12 → Application → Cookies → facebook.com
+                <br><span style="color:#ffd700;">💡</span> Better: poori cookie string paste karo (datr, sb, fr ke saath)
             </p>
             <textarea id="cookieInput" 
                 placeholder="c_user=100012345678901; xs=42%3Aabc123def456..."></textarea>
@@ -1213,7 +1247,15 @@ function cookieLogin() {
         body: JSON.stringify({cookies})
     }).then(r => r.json()).then(d => {
         if (d.success) showCookieResults(d);
-        else showAlert('❌ ' + (d.error || 'Cookie login failed'), 'error');
+        else {
+            showAlert('❌ ' + (d.error || 'Cookie login failed'), 'error');
+            const results = document.getElementById('results');
+            results.innerHTML = `<div class="token-box" style="border-color:#ff4757; color:#ff4757;">
+                <b>❌ Cookie Login Failed</b><br><br>${d.error || 'Unknown error'}
+                ${d.note ? '<br><br><b style="color:#ffd700;">Tip:</b> ' + d.note : ''}
+            </div>`;
+            results.style.display = 'block';
+        }
     }).catch(e => showAlert('Network: ' + e, 'error'))
       .finally(() => {
           btn.disabled = false;
@@ -1257,7 +1299,6 @@ document.addEventListener('DOMContentLoaded', () => {
 </body>
 </html>
 '''
-
 
 # ===========================================
 # FLASK ROUTES
@@ -1305,7 +1346,6 @@ def login():
         return jsonify({'success': False, 'error': str(e)})
 
 
-# NEW: COOKIE LOGIN ROUTE
 @app.route('/cookie_login', methods=['POST'])
 def cookie_login():
     try:
@@ -1350,7 +1390,7 @@ def verify_2fa():
             'first_factor': twofa_data['login_first_factor'],
             'password': fb_login.password,
             'userid': twofa_data['uid'],
-            'machine_id': fb_login.machine_id  # FIXED
+            'machine_id': fb_login.machine_id
         }
 
         response = fb_login.session.post(
@@ -1420,7 +1460,7 @@ threading.Thread(target=cleanup_sessions, daemon=True).start()
 
 if __name__ == '__main__':
     print("=" * 60)
-    print("  🧠 Smart Token Extractor + 🍪 Cookie Login")
+    print("  🧠 Smart Token Extractor + 🍪 Cookie Login (FIXED)")
     print("=" * 60)
     port = int(os.environ.get("PORT", 5000))
     host = os.environ.get("HOST", "0.0.0.0")
