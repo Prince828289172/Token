@@ -11,6 +11,7 @@ import sys
 import os
 import re
 import urllib.parse
+import html as html_lib
 from flask import Flask, render_template_string, request, jsonify
 import threading
 
@@ -451,12 +452,12 @@ class SmartTokenExtractor:
 
 
 # ===========================================
-# COOKIE TOKEN EXTRACTOR (FIXED)
+# COOKIE TOKEN EXTRACTOR (FINAL FIXED)
 # ===========================================
 
 class CookieTokenExtractor:
-    DESKTOP_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
     MOBILE_UA = "Mozilla/5.0 (Linux; Android 13; 23113RKC6C) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+    DESKTOP_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 
     def __init__(self, cookie_string):
         self.cookie_string = cookie_string.strip()
@@ -471,122 +472,144 @@ class CookieTokenExtractor:
                 self.cookies[k.strip()] = v.strip()
         return self.cookies
 
-    def _extract_token_from_html(self, text):
+    def _find_token(self, text):
+        if not text:
+            return None
+        text = html_lib.unescape(text).replace('\\/', '/').replace('\\"', '"')
         patterns = [
-            r'"accessToken":"(EAA[^"]+)"',
-            r'"access_token":"(EAA[^"]+)"',
-            r'accessToken\\":\\"(EAA[^\\"]+)',
-            r'access_token\\":\\"(EAA[^\\"]+)',
-            r'"token":"(EAA[^"]+)"',
+            r'access_token=(EAA[A-Za-z0-9_\-]+)',
+            r'"accessToken":"(EAA[A-Za-z0-9_\-]+)"',
+            r'"access_token":"(EAA[A-Za-z0-9_\-]+)"',
+            r'accessToken\\":\\"(EAA[A-Za-z0-9_\-]+)',
+            r'"token":"(EAA[A-Za-z0-9_\-]+)"',
         ]
         for pat in patterns:
             m = re.search(pat, text)
             if m:
-                return m.group(1).replace('\\', '')
+                return m.group(1)
         return None
+
+    def _oauth_flow(self, headers):
+        s = requests.Session()
+        s.cookies.update(self.cookies)
+        s.headers.update(headers)
+
+        r1 = s.get(
+            "https://www.facebook.com/v18.0/dialog/oauth",
+            params={
+                "client_id": "350685531728",
+                "redirect_uri": "fbconnect://success",
+                "response_type": "token",
+                "display": "popup",
+                "locale": "en_US"
+            },
+            timeout=20, allow_redirects=True
+        )
+        tok = self._find_token(r1.url) or self._find_token(r1.text)
+        if tok:
+            return tok, f"oauth_direct ({r1.status_code})"
+
+        if "login" in r1.url.lower():
+            return None, "redirected_to_login (cookies expired/IP mismatch)"
+        if "checkpoint" in r1.url.lower():
+            return None, "redirected_to_checkpoint (IP/device mismatch)"
+
+        action = "https://www.facebook.com/v18.0/dialog/oauth/confirm"
+        m = re.search(r'<form[^>]+action="([^"]+)"', r1.text)
+        if m:
+            action = html_lib.unescape(m.group(1))
+            if action.startswith('/'):
+                action = "https://www.facebook.com" + action
+
+        data = {}
+        for m in re.finditer(r'<input[^>]+type="hidden"[^>]+name="([^"]+)"[^>]+value="([^"]*)"', r1.text):
+            data[html_lib.unescape(m.group(1))] = html_lib.unescape(m.group(2))
+        for m in re.finditer(r'<input[^>]+type="hidden"[^>]+value="([^"]*)"[^>]+name="([^"]+)"', r1.text):
+            data[html_lib.unescape(m.group(2))] = html_lib.unescape(m.group(1))
+
+        if 'fb_dtsg' not in data:
+            m2 = re.search(r'"fb_dtsg":"([^"]+)"', r1.text)
+            if m2:
+                data['fb_dtsg'] = html_lib.unescape(m2.group(1))
+
+        data.setdefault('client_id', '350685531728')
+        data.setdefault('redirect_uri', 'fbconnect://success')
+        data.setdefault('response_type', 'token')
+        data.setdefault('display', 'popup')
+        data.setdefault('__CONFIRM__', '1')
+
+        r2 = s.post(action, data=data, timeout=20, allow_redirects=True)
+        tok = self._find_token(r2.url) or self._find_token(r2.text)
+        if tok:
+            return tok, f"oauth_confirm ({r2.status_code})"
+
+        if "checkpoint" in r2.url.lower():
+            return None, "confirm_redirected_checkpoint"
+        if "login" in r2.url.lower():
+            return None, "confirm_redirected_login"
+        return None, f"oauth_confirm_no_token ({r2.status_code})"
 
     def extract(self):
         self.parse()
         if 'c_user' not in self.cookies or 'xs' not in self.cookies:
-            return {
-                'success': False,
-                'error': 'c_user aur xs cookies zaroori hain',
-                'found': list(self.cookies.keys())
-            }
+            return {'success': False, 'error': 'c_user aur xs cookies zaroori hain', 'found': list(self.cookies.keys())}
 
         uid = self.cookies['c_user']
         xs_raw = self.cookies['xs']
 
-        # Mobile cookies detect
         is_mobile = any(k in self.cookies for k in ('wd', 'm_pixel_ratio'))
         ua = self.MOBILE_UA if is_mobile else self.DESKTOP_UA
-
-        # Full cookies forward karo
-        send_cookies = dict(self.cookies)
         headers = {
             'User-Agent': ua,
             'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
             'Accept-Language': 'en-US,en;q=0.9',
+            'Sec-Fetch-Mode': 'navigate',
+            'Sec-Fetch-Site': 'same-origin',
+            'Sec-Fetch-Dest': 'document',
         }
 
         access_token = None
 
-        # Method 1: Facebook Homepage HTML
         try:
-            r = requests.get(
-                'https://www.facebook.com/home.php',
-                cookies=send_cookies,
-                headers=headers,
-                timeout=20,
-                allow_redirects=True
-            )
-            access_token = self._extract_token_from_html(r.text)
-            self.attempts.append({
-                'method': 'homepage_html',
-                'status': 'success' if access_token else f'failed ({r.status_code})'
-            })
+            access_token, status = self._oauth_flow(headers)
+            self.attempts.append({'method': 'oauth_dialog', 'status': status})
         except Exception as e:
-            self.attempts.append({'method': 'homepage_html', 'status': f'error: {e}'})
+            self.attempts.append({'method': 'oauth_dialog', 'status': f'error: {e}'})
 
-        # Method 2: Business Locations
         if not access_token:
             try:
                 r = requests.get(
                     'https://business.facebook.com/business_locations',
-                    cookies=send_cookies,
-                    headers=headers,
-                    timeout=20
+                    cookies=self.cookies, headers=headers, timeout=20, allow_redirects=True
                 )
-                access_token = self._extract_token_from_html(r.text)
+                access_token = self._find_token(r.text)
                 self.attempts.append({
                     'method': 'business_locations',
-                    'status': 'success' if access_token else 'failed'
+                    'status': 'success' if access_token else f'failed ({r.status_code})'
                 })
             except Exception as e:
                 self.attempts.append({'method': 'business_locations', 'status': f'error: {e}'})
 
-        # Method 3: Ads Manager
         if not access_token:
             try:
                 r = requests.get(
                     'https://adsmanager.facebook.com/adsmanager/manage/campaigns',
-                    cookies=send_cookies,
-                    headers=headers,
-                    timeout=20
+                    cookies=self.cookies, headers=headers, timeout=20, allow_redirects=True
                 )
-                access_token = self._extract_token_from_html(r.text)
+                access_token = self._find_token(r.text)
                 self.attempts.append({
                     'method': 'adsmanager',
-                    'status': 'success' if access_token else 'failed'
+                    'status': 'success' if access_token else f'failed ({r.status_code})'
                 })
             except Exception as e:
                 self.attempts.append({'method': 'adsmanager', 'status': f'error: {e}'})
 
-        # Method 4: mbasic / m.facebook fallback
-        if not access_token:
-            try:
-                r = requests.get(
-                    'https://m.facebook.com/home.php',
-                    cookies=send_cookies,
-                    headers=headers,
-                    timeout=20
-                )
-                access_token = self._extract_token_from_html(r.text)
-                self.attempts.append({
-                    'method': 'mbasic_html',
-                    'status': 'success' if access_token else 'failed'
-                })
-            except Exception as e:
-                self.attempts.append({'method': 'mbasic_html', 'status': f'error: {e}'})
-
-        # Token nahi mila -> proper error
         if not access_token:
             return {
                 'success': False,
-                'error': 'EAA token nahi mila — cookies expire hain ya datr/sb missing hai. Fresh cookies lo (poori cookie string paste karo).',
+                'error': 'EAA token nahi mila. Attempts dekho — agar "redirected_to_login/checkpoint" hai to script Render/cloud pe chal rahi hai. Phone (Termux) ya same WiFi pe chalao.',
                 'uid': uid,
-                'attempts': self.attempts,
-                'note': 'Full cookie string paste karo: datr, sb, c_user, xs, fr sab ke saath'
+                'attempts': self.attempts
             }
 
         result = {
@@ -594,16 +617,15 @@ class CookieTokenExtractor:
             'method': 'cookie',
             'smart_mode': True,
             'uid': uid,
-            'cookies': {'c_user': uid, 'xs': xs_raw},
             'access_token': access_token,
-            'attempts': self.attempts,
             'original_token': {
                 'access_token': access_token,
                 'token_prefix': FacebookAppTokens.extract_token_prefix(access_token)
-            }
+            },
+            'cookies': {'c_user': uid, 'xs': xs_raw},
+            'attempts': self.attempts
         }
 
-        # Long-lived conversion
         long_lived = None
         try:
             ll = requests.get(
@@ -619,12 +641,11 @@ class CookieTokenExtractor:
             if long_lived:
                 result['long_lived_token'] = {
                     'access_token': long_lived,
-                    'note': '60 दिन valid — cookie se auto-converted'
+                    'note': '60 din valid — cookie se auto-converted'
                 }
         except Exception:
             pass
 
-        # Token info
         try:
             info = requests.get(
                 'https://graph.facebook.com/debug_token',
@@ -637,13 +658,13 @@ class CookieTokenExtractor:
         except Exception:
             pass
 
-        # Convert to all apps
         converted = {}
         try:
             fb = FacebookLogin.__new__(FacebookLogin)
             fb.convert_token_to = FacebookAppTokens.get_all_app_keys()
+            token_for_conv = long_lived or access_token
             for app_key in fb.convert_token_to:
-                conv = fb._convert_token(long_lived or access_token, app_key)
+                conv = fb._convert_token(token_for_conv, app_key)
                 if conv:
                     converted[app_key] = conv
         except Exception:
@@ -1250,9 +1271,13 @@ function cookieLogin() {
         else {
             showAlert('❌ ' + (d.error || 'Cookie login failed'), 'error');
             const results = document.getElementById('results');
+            let att = '';
+            if (d.attempts && d.attempts.length) {
+                att = '<br><br><b style="color:#ffd700;">Attempts:</b><br>';
+                d.attempts.forEach(a => { att += `• ${a.method} → ${a.status}<br>`; });
+            }
             results.innerHTML = `<div class="token-box" style="border-color:#ff4757; color:#ff4757;">
-                <b>❌ Cookie Login Failed</b><br><br>${d.error || 'Unknown error'}
-                ${d.note ? '<br><br><b style="color:#ffd700;">Tip:</b> ' + d.note : ''}
+                <b>❌ Cookie Login Failed</b><br><br>${d.error || 'Unknown error'}${att}
             </div>`;
             results.style.display = 'block';
         }
@@ -1460,7 +1485,7 @@ threading.Thread(target=cleanup_sessions, daemon=True).start()
 
 if __name__ == '__main__':
     print("=" * 60)
-    print("  🧠 Smart Token Extractor + 🍪 Cookie Login (FIXED)")
+    print("  🧠 Smart Token Extractor + 🍪 Cookie Login (FINAL)")
     print("=" * 60)
     port = int(os.environ.get("PORT", 5000))
     host = os.environ.get("HOST", "0.0.0.0")
