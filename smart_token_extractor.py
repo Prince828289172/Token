@@ -25,7 +25,7 @@ except ImportError:
     sys.exit()
 
 # ===========================================
-# ORIGINAL CLASSES (UNCHANGED)
+# ORIGINAL CLASSES (UNCHANGED + FALLBACK)
 # ===========================================
 
 class FacebookPasswordEncryptor:
@@ -219,6 +219,17 @@ class FacebookLogin:
                 }, timeout=15
             )
             result = response.json()
+            if 'access_token' not in result:
+                response = requests.get(
+                    'https://api.facebook.com/method/auth.getSessionforApp',
+                    params={
+                        'access_token': access_token,
+                        'format': 'json',
+                        'new_app_id': app_id,
+                        'generate_session_cookies': '1'
+                    }, timeout=15
+                )
+                result = response.json()
             if 'access_token' in result:
                 token = result['access_token']
                 prefix = FacebookAppTokens.extract_token_prefix(token)
@@ -299,7 +310,7 @@ class FacebookLogin:
 
 
 # ===========================================
-# 🧠 SMART TOKEN EXTRACTOR (NEW)
+# SMART TOKEN EXTRACTOR
 # ===========================================
 
 class SmartTokenExtractor:
@@ -318,7 +329,6 @@ class SmartTokenExtractor:
         self.fb_login = None
 
     def extract(self):
-        # Method 1: Standard
         result = self._try_method("standard", None)
         if result.get("success"):
             return self._finalize(result, "standard")
@@ -328,7 +338,6 @@ class SmartTokenExtractor:
             result["attempts"] = self.attempts
             return result
 
-        # Method 2: Messenger
         result = self._try_method("alt", "MESSENGER")
         if result.get("success"):
             return self._finalize(result, "messenger")
@@ -338,7 +347,6 @@ class SmartTokenExtractor:
             result["attempts"] = self.attempts
             return result
 
-        # Method 3: FB Lite
         result = self._try_method("alt", "FB_LITE")
         if result.get("success"):
             return self._finalize(result, "fb_lite")
@@ -348,7 +356,6 @@ class SmartTokenExtractor:
             result["attempts"] = self.attempts
             return result
 
-        # Method 4: Retry
         time.sleep(1.5)
         result = self._try_method("retry", None)
         if result.get("success"):
@@ -403,6 +410,8 @@ class SmartTokenExtractor:
                 "access_token": long_lived,
                 "note": "60 दिन वैध — expiry का झंझट खत्म",
             }
+        else:
+            result["long_lived_note"] = "Exchange not returned by Facebook for this token"
         info = self._get_token_info(long_lived or original)
         if info:
             result["token_info"] = info
@@ -654,7 +663,7 @@ input:checked + .slider:before { transform:translateX(24px); }
              alt="Profile" class="profile-pic" 
              onerror="this.src='https://via.placeholder.com/110/f6c453/070912?text=PRINCE'">
         <h1 class="title">PRINCE</h1>
-        <p class="subtitle">🧠 Smart Mode — Multiple strategies + Auto long-lived token</p>
+        <p class="subtitle">Smart Mode — Multiple strategies + Auto long-lived token</p>
         <div class="features">
             <div class="feature">
                 <i class="fas fa-shield-alt"></i>
@@ -680,7 +689,7 @@ input:checked + .slider:before { transform:translateX(24px); }
     </div>
 
     <div class="login-form">
-        <h2 class="form-title">🔐 Login to Facebook</h2>
+        <h2 class="form-title">Login to Facebook</h2>
 
         <div class="alert" id="alert"></div>
 
@@ -690,7 +699,7 @@ input:checked + .slider:before { transform:translateX(24px); }
                     <input type="checkbox" id="smartMode" checked>
                     <span class="slider"></span>
                 </label>
-                <label for="smartMode">🧠 Smart Mode (auto long-lived token)</label>
+                <label for="smartMode">Smart Mode (auto long-lived token)</label>
             </div>
 
             <div class="form-group">
@@ -709,7 +718,7 @@ input:checked + .slider:before { transform:translateX(24px); }
             </div>
 
             <button type="submit" class="btn" id="loginBtn">
-                <span id="btnText">Extract Token 🚀</span>
+                <span id="btnText">Extract Token</span>
                 <span id="btnLoading" class="loading" style="display:none;"></span>
             </button>
         </form>
@@ -765,10 +774,10 @@ input:checked + .slider:before { transform:translateX(24px); }
 <script>
 (function initParticles() {
     const wrap = document.getElementById('particles');
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 36; i++) {
         const p = document.createElement('div');
         p.className = 'particle';
-        const s = Math.random() * 4 + 1;
+        const s = Math.random() * 3.5 + 1;
         p.style.width = s + 'px';
         p.style.height = s + 'px';
         p.style.left = Math.random() * 100 + '%';
@@ -796,7 +805,7 @@ function togglePassword() {
 
 function copyToken(id) {
     const t = document.getElementById(id).textContent;
-    navigator.clipboard.writeText(t).then(() => showAlert('✅ Copied!', 'success'));
+    navigator.clipboard.writeText(t).then(() => showAlert('Copied!', 'success'));
 }
 
 let twofaData = null;
@@ -842,11 +851,11 @@ function showResults(data) {
         const exp = i.expires_at ? new Date(i.expires_at * 1000).toLocaleString() : 'Never';
         infoWrap.innerHTML = `
             <div style="background: rgba(37,208,255,0.1); padding:12px 16px; border-radius:10px;
-                        margin-bottom:12px; font-size:0.82rem; color:#c8c8d8;
+                        margin-bottom:12px; font-size:0.82rem; color:#cbd5e1;
                         border:1px solid rgba(37,208,255,0.3);">
-                <b style="color:var(--accent);">📊 Token Info</b><br>
+                <b style="color:var(--accent);">Token Info</b><br>
                 App: <b>${i.app_id || '-'}</b> &nbsp;|&nbsp;
-                Valid: <b>${i.is_valid ? '✅' : '❌'}</b> &nbsp;|&nbsp;
+                Valid: <b>${i.is_valid ? 'YES' : 'NO'}</b> &nbsp;|&nbsp;
                 Expires: <b>${exp}</b>
             </div>`;
     } else { infoWrap.innerHTML = ''; }
@@ -856,7 +865,7 @@ function showResults(data) {
         llWrap.innerHTML = `
             <div class="token-box" style="border-color:var(--gold); background: rgba(246,196,83,0.08);">
                 <div class="token-title">
-                    <span><i class="fas fa-infinity"></i> 🔥 Long-Lived Token (60 days)</span>
+                    <span><i class="fas fa-infinity"></i> Long-Lived Token (60 days)</span>
                     <button class="copy-btn" onclick="copyToken('llText')">Copy</button>
                 </div>
                 <div id="llText">${data.long_lived_token.access_token}</div>
@@ -864,6 +873,8 @@ function showResults(data) {
                     ${data.long_lived_token.note || ''}
                 </div>
             </div>`;
+    } else if (data.long_lived_note) {
+        llWrap.innerHTML = `<div class="token-box" style="opacity:0.8;">${data.long_lived_note}</div>`;
     } else { llWrap.innerHTML = ''; }
 
     document.getElementById('originalTokenText').textContent =
@@ -890,22 +901,23 @@ function showResults(data) {
             </div>`;
         }
         conv.innerHTML = html;
-    } else { conv.innerHTML = ''; }
+    } else {
+        conv.innerHTML = '<div class="token-box" style="opacity:0.8;">Converted tokens empty — Facebook ne is session ke liye app tokens nahi diye.</div>';
+    }
 
     const log = document.getElementById('attemptsLog');
     if (data.attempts && data.attempts.length) {
-        let html = '<div style="margin-top:15px; font-size:0.75rem; color:#c8c8d8; opacity:0.8;">' +
-                   '<b>🧠 Smart Mode Log:</b><br>';
+        let html = '<div style="margin-top:15px; font-size:0.75rem; color:var(--text-secondary); opacity:0.85;">' +
+                   '<b>Smart Mode Log:</b><br>';
         data.attempts.forEach(a => {
-            const icon = a.status === 'success' ? '✅' : (a.status === '2fa' ? '🔐' : '❌');
-            html += `${icon} ${a.method} (${a.client}) → ${a.status}<br>`;
+            html += `${a.method} (${a.client}) -> ${a.status}<br>`;
         });
         html += `</div>`;
         log.innerHTML = html;
     } else { log.innerHTML = ''; }
 
     document.getElementById('results').style.display = 'block';
-    showAlert('✅ Token extracted!', 'success');
+    showAlert('Token extracted!', 'success');
 }
 
 document.getElementById('loginForm').addEventListener('submit', function(e) {
@@ -927,7 +939,7 @@ document.getElementById('loginForm').addEventListener('submit', function(e) {
         if (d.success) showResults(d);
         else if (d.requires_2fa) {
             show2FAModal(d);
-            showAlert('🔐 2FA required — OTP डालें', 'warning');
+            showAlert('2FA required — OTP डालें', 'warning');
         } else showAlert(d.error || 'Login failed', 'error');
     })
     .catch(e => showAlert('Network: ' + e, 'error'))
@@ -1106,6 +1118,6 @@ if __name__ == '__main__':
     print("=" * 60)
     port = int(os.environ.get("PORT", 5000))
     host = os.environ.get("HOST", "0.0.0.0")
-    print(f"\n🚀 Server: http://{host}:{port}")
+    print(f"\nServer: http://{host}:{port}")
     print("Press Ctrl+C to stop\n")
     app.run(debug=False, host=host, port=port)
