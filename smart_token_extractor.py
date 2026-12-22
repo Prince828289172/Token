@@ -9,10 +9,8 @@ import io
 import struct
 import sys
 import os
-import re
-import html as html_lib
-import threading
 from flask import Flask, render_template_string, request, jsonify
+import threading
 
 # ===========================================
 # CRYPTO CHECK
@@ -27,7 +25,7 @@ except ImportError:
     sys.exit()
 
 # ===========================================
-# ORIGINAL CLASSES
+# ORIGINAL CLASSES (UNCHANGED)
 # ===========================================
 
 class FacebookPasswordEncryptor:
@@ -96,12 +94,10 @@ class FacebookAppTokens:
 
     @staticmethod
     def extract_token_prefix(token):
-        if not token:
-            return ""
         for i, char in enumerate(token):
             if char.islower():
                 return token[:i]
-        return token[:10]
+        return token
 
 
 class FacebookLogin:
@@ -160,7 +156,7 @@ class FacebookLogin:
         headers = self.BASE_HEADERS.copy()
         headers.update({
             "x-fb-request-analytics-tags": '{"network_tags":{"product":"350685531728","retry_attempt":"0"},"application_tags":"unknown"}',
-            "user-agent": "Dalvik/2.1.0 (Linux; U; Android 9; 23113RKC6C Build/PQ3A.190705.08211809) [FBAN/FB4A;FBAV/417.0.0.33.65;FBPN/com.facebook.katana;FBLC/en_IN;FBBV/480086274;FBCR/MobiFone;FBMF/Redmi;FBBD/Redmi;FBDV/23113RKC6C;FBSV/9;FBCA/x86:armeabi-v7a;FBDM/{density=1.5,width=1280,height=720};FB_FW/1;FBRV/0;]"
+            "user-agent": "Dalvik/2.1.0 (Linux; U; Android 9; 23113RKC6C Build/PQ3A.190705.08211809) [FBAN/FB4A;FBAV/417.0.0.33.65;FBPN/com.facebook.katana;FBLC/vi_VN;FBBV/480086274;FBCR/MobiFone;FBMF/Redmi;FBBD/Redmi;FBDV/23113RKC6C;FBSV/9;FBCA/x86:armeabi-v7a;FBDM/{density=1.5,width=1280,height=720};FB_FW/1;FBRV/0;]"
         })
         return headers
 
@@ -171,8 +167,8 @@ class FacebookLogin:
             "password": self.password,
             "credentials_type": "password",
             "generate_session_cookies": "1",
-            "locale": "en_IN",
-            "client_country_code": "IN",
+            "locale": "vi_VN",
+            "client_country_code": "VN",
             "api_key": self.API_KEY,
             "access_token": self.ACCESS_TOKEN
         }
@@ -190,7 +186,7 @@ class FacebookLogin:
             "openid_flow": "android_login",
             "openid_provider": "google",
             "openid_tokens": "[]",
-            "account_switcher_uids": "[]",
+            "account_switcher_uids": f'["{self.uid_phone_mail}"]',
             "fb4a_shared_phone_cpl_experiment": "fb4a_shared_phone_nonce_cpl_at_risk_v3",
             "fb4a_shared_phone_cpl_group": "enable_v3_at_risk",
             "enroll_misauth": "false",
@@ -287,30 +283,13 @@ class FacebookLogin:
             if 'access_token' in response_json:
                 return self._parse_success_response(response_json)
             if 'error' in response_json:
-                err = response_json['error']
-                error_data = err.get('error_data', {})
-                msg = err.get('message', '')
-
-                if error_data.get('checkpoint_required') or 'checkpoint' in msg.lower():
-                    return {
-                        'success': False,
-                        'requires_checkpoint': True,
-                        'error': 'Security checkpoint — FB ne suspicious login detect kiya',
-                        'checkpoint_url': error_data.get('checkpoint_url'),
-                        'error_user_msg': err.get('error_user_msg'),
-                        'error_code': err.get('code'),
-                        'action_required': 'FB app / WhatsApp / email check karo, ya cookie login use karo'
-                    }
-
+                error_data = response_json.get('error', {}).get('error_data', {})
                 if 'login_first_factor' in error_data and 'uid' in error_data:
                     return self._handle_2fa_manual(error_data)
-
                 return {
                     'success': False,
-                    'error': msg or 'Unknown error',
-                    'error_user_msg': err.get('error_user_msg'),
-                    'error_data': error_data,
-                    'error_code': err.get('code')
+                    'error': response_json['error'].get('message', 'Unknown error'),
+                    'error_user_msg': response_json['error'].get('error_user_msg')
                 }
             return {'success': False, 'error': 'Unknown response format'}
         except json.JSONDecodeError:
@@ -320,14 +299,16 @@ class FacebookLogin:
 
 
 # ===========================================
-# SMART TOKEN EXTRACTOR
+# SMART TOKEN EXTRACTOR (NEW)
 # ===========================================
 
 class SmartTokenExtractor:
+    """Multiple strategies + auto long-lived conversion."""
+
     CLIENT_PROFILES = [
-        {"name": "FB4A", "ua": "Dalvik/2.1.0 (Linux; U; Android 9; 23113RKC6C Build/PQ3A.190705.08211809) [FBAN/FB4A;FBAV/417.0.0.33.65;FBPN/com.facebook.katana;FBLC/en_IN;FBBV/480086274;FBCR/MobiFone;FBMF/Redmi;FBBD/Redmi;FBDV/23113RKC6C;FBSV/9;FBCA/x86:armeabi-v7a;FBDM/{density=1.5,width=1280,height=720};FB_FW/1;FBRV/0;]"},
-        {"name": "MESSENGER", "ua": "Dalvik/2.1.0 (Linux; U; Android 9; SM-G960F) [FBAN/Orca-Android;FBAV/430.0.0.14.109;FBPN/com.facebook.orca;FBLC/en_IN;FBBV/520460044;FBCR/MobiFone;FBMF/samsung;FBBD/samsung;FBDV/SM-G960F;FBSV/9;FBCA/armeabi-v7a:armeabi;FBDM/{density=2.0,width=720,height=1280};FB_FW/1;FBRV/0;]"},
-        {"name": "FB_LITE", "ua": "Dalvik/2.1.0 (Linux; U; Android 9; Redmi 7A) [FBAN/Lite;FBAV/300.0.0.10.100;FBPN/com.facebook.lite;FBLC/en_IN;FBBV/310320978;FBCR/MobiFone;FBMF/Xiaomi;FBBD/Xiaomi;FBDV/Redmi 7A;FBSV/9;FBCA/armeabi-v7a;FB_FW/1;FBRV/0;]"},
+        {"name": "FB4A", "ua": "Dalvik/2.1.0 (Linux; U; Android 9; 23113RKC6C Build/PQ3A.190705.08211809) [FBAN/FB4A;FBAV/417.0.0.33.65;FBPN/com.facebook.katana;FBLC/vi_VN;FBBV/480086274;FBCR/MobiFone;FBMF/Redmi;FBBD/Redmi;FBDV/23113RKC6C;FBSV/9;FBCA/x86:armeabi-v7a;FBDM/{density=1.5,width=1280,height=720};FB_FW/1;FBRV/0;]"},
+        {"name": "MESSENGER", "ua": "Dalvik/2.1.0 (Linux; U; Android 9; SM-G960F) [FBAN/Orca-Android;FBAV/430.0.0.14.109;FBPN/com.facebook.orca;FBLC/vi_VN;FBBV/520460044;FBCR/MobiFone;FBMF/samsung;FBBD/samsung;FBDV/SM-G960F;FBSV/9;FBCA/armeabi-v7a:armeabi;FBDM/{density=2.0,width=720,height=1280};FB_FW/1;FBRV/0;]"},
+        {"name": "FB_LITE", "ua": "Dalvik/2.1.0 (Linux; U; Android 9; Redmi 7A) [FBAN/Lite;FBAV/300.0.0.10.100;FBPN/com.facebook.lite;FBLC/vi_VN;FBBV/310320978;FBCR/MobiFone;FBMF/Xiaomi;FBBD/Xiaomi;FBDV/Redmi 7A;FBSV/9;FBCA/armeabi-v7a;FB_FW/1;FBRV/0;]"},
     ]
 
     def __init__(self, email, password):
@@ -340,7 +321,7 @@ class SmartTokenExtractor:
         result = self._try_method("standard", None)
         if result.get("success"):
             return self._finalize(result, "standard")
-        if result.get("requires_2fa") or result.get("requires_checkpoint"):
+        if result.get("requires_2fa"):
             result["smart_mode"] = True
             result["method_used"] = "standard"
             result["attempts"] = self.attempts
@@ -349,7 +330,7 @@ class SmartTokenExtractor:
         result = self._try_method("alt", "MESSENGER")
         if result.get("success"):
             return self._finalize(result, "messenger")
-        if result.get("requires_2fa") or result.get("requires_checkpoint"):
+        if result.get("requires_2fa"):
             result["smart_mode"] = True
             result["method_used"] = "messenger"
             result["attempts"] = self.attempts
@@ -358,7 +339,7 @@ class SmartTokenExtractor:
         result = self._try_method("alt", "FB_LITE")
         if result.get("success"):
             return self._finalize(result, "fb_lite")
-        if result.get("requires_2fa") or result.get("requires_checkpoint"):
+        if result.get("requires_2fa"):
             result["smart_mode"] = True
             result["method_used"] = "fb_lite"
             result["attempts"] = self.attempts
@@ -368,7 +349,7 @@ class SmartTokenExtractor:
         result = self._try_method("retry", None)
         if result.get("success"):
             return self._finalize(result, "retry")
-        if result.get("requires_2fa") or result.get("requires_checkpoint"):
+        if result.get("requires_2fa"):
             result["smart_mode"] = True
             result["method_used"] = "retry"
             result["attempts"] = self.attempts
@@ -376,7 +357,7 @@ class SmartTokenExtractor:
 
         return {
             "success": False,
-            "error": "All methods failed — check credentials or use cookie login",
+            "error": "All methods failed — check credentials or 2FA",
             "attempts": self.attempts,
         }
 
@@ -396,7 +377,7 @@ class SmartTokenExtractor:
             self.attempts.append({
                 "method": label,
                 "client": client_name or "default",
-                "status": "success" if result.get("success") else ("2fa" if result.get("requires_2fa") else ("checkpoint" if result.get("requires_checkpoint") else "failed")),
+                "status": "success" if result.get("success") else ("2fa" if result.get("requires_2fa") else "failed"),
             })
             if result.get("success") or result.get("requires_2fa"):
                 self.fb_login = fb
@@ -416,7 +397,7 @@ class SmartTokenExtractor:
         if long_lived:
             result["long_lived_token"] = {
                 "access_token": long_lived,
-                "note": "60 din valid",
+                "note": "60 दिन वैध — expiry का झंझट खत्म",
             }
         info = self._get_token_info(long_lived or original)
         if info:
@@ -453,258 +434,11 @@ class SmartTokenExtractor:
 
 
 # ===========================================
-# COOKIE TOKEN EXTRACTOR (UPGRADED)
-# ===========================================
-
-class CookieTokenExtractor:
-    MOBILE_UA = "Mozilla/5.0 (Linux; Android 13; 23113RKC6C) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
-    DESKTOP_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-
-    def __init__(self, cookie_string):
-        self.cookie_string = cookie_string.strip()
-        self.cookies = {}
-        self.attempts = []
-
-    def parse(self):
-        for part in self.cookie_string.split(';'):
-            part = part.strip()
-            if '=' in part:
-                k, v = part.split('=', 1)
-                self.cookies[k.strip()] = v.strip()
-        return self.cookies
-
-    def _find_token(self, text):
-        if not text:
-            return None
-        text = html_lib.unescape(text).replace('\\/', '/').replace('\\"', '"')
-        patterns = [
-            r'"accessToken":"(EAA[A-Za-z0-9_\-]+)"',
-            r'"access_token":"(EAA[A-Za-z0-9_\-]+)"',
-            r'access_token=(EAA[A-Za-z0-9_\-]+)',
-            r'accessToken\\":\\"(EAA[A-Za-z0-9_\-]+)',
-            r'"token":"(EAA[A-Za-z0-9_\-]+)"',
-            r'"(EAAG[A-Za-z0-9_\-]+)"',
-        ]
-        for pat in patterns:
-            m = re.search(pat, text)
-            if m:
-                return m.group(1)
-        return None
-
-    def extract(self):
-        self.parse()
-        if 'c_user' not in self.cookies or 'xs' not in self.cookies:
-            return {
-                'success': False,
-                'error': 'c_user aur xs cookies zaroori hain',
-                'found': list(self.cookies.keys())
-            }
-
-        uid = self.cookies['c_user']
-        xs_raw = self.cookies['xs']
-
-        is_mobile = any(k in self.cookies for k in ('wd', 'm_pixel_ratio'))
-        ua = self.MOBILE_UA if is_mobile else self.DESKTOP_UA
-        headers = {
-            'User-Agent': ua,
-            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-            'Accept-Language': 'en-US,en;q=0.9',
-        }
-
-        access_token = None
-
-        # 1. Business Content Management (EAAG / EAAB token)
-        try:
-            r = requests.get(
-                'https://business.facebook.com/content_management',
-                cookies=self.cookies, headers=headers, timeout=20, allow_redirects=True
-            )
-            tok = self._find_token(r.text)
-            if tok:
-                access_token = tok
-            self.attempts.append({
-                'method': 'business_content_mgmt',
-                'status': 'success' if tok else f'failed ({r.status_code}, url={r.url[:45]})'
-            })
-        except Exception as e:
-            self.attempts.append({'method': 'business_content_mgmt', 'status': f'error: {e}'})
-
-        # 2. Business Locations
-        if not access_token:
-            try:
-                r = requests.get(
-                    'https://business.facebook.com/business_locations',
-                    cookies=self.cookies, headers=headers, timeout=20, allow_redirects=True
-                )
-                tok = self._find_token(r.text)
-                if tok:
-                    access_token = tok
-                self.attempts.append({
-                    'method': 'business_locations',
-                    'status': 'success' if tok else f'failed ({r.status_code})'
-                })
-            except Exception as e:
-                self.attempts.append({'method': 'business_locations', 'status': f'error: {e}'})
-
-        # 3. Ads Manager
-        if not access_token:
-            try:
-                r = requests.get(
-                    'https://adsmanager.facebook.com/adsmanager/manage/campaigns',
-                    cookies=self.cookies, headers=headers, timeout=20, allow_redirects=True
-                )
-                tok = self._find_token(r.text)
-                if tok:
-                    access_token = tok
-                self.attempts.append({
-                    'method': 'adsmanager',
-                    'status': 'success' if tok else f'failed ({r.status_code})'
-                })
-            except Exception as e:
-                self.attempts.append({'method': 'adsmanager', 'status': f'error: {e}'})
-
-        # 4. Homepage / mbasic
-        if not access_token:
-            for url in ('https://www.facebook.com/home.php', 'https://m.facebook.com/home.php'):
-                try:
-                    r = requests.get(url, cookies=self.cookies, headers=headers, timeout=20, allow_redirects=True)
-                    tok = self._find_token(r.text)
-                    if tok:
-                        access_token = tok
-                        self.attempts.append({'method': f'html ({url})', 'status': 'success'})
-                        break
-                    else:
-                        self.attempts.append({'method': f'html ({url})', 'status': f'failed ({r.status_code})'})
-                except Exception as e:
-                    self.attempts.append({'method': f'html ({url})', 'status': f'error: {e}'})
-
-        # 5. OAuth Dialog flow
-        if not access_token:
-            try:
-                s = requests.Session()
-                s.cookies.update(self.cookies)
-                s.headers.update(headers)
-                r1 = s.get(
-                    "https://www.facebook.com/v18.0/dialog/oauth",
-                    params={
-                        "client_id": "350685531728",
-                        "redirect_uri": "fbconnect://success",
-                        "response_type": "token",
-                        "display": "popup"
-                    }, timeout=20, allow_redirects=True
-                )
-                tok = self._find_token(r1.url) or self._find_token(r1.text)
-                if tok:
-                    access_token = tok
-                    self.attempts.append({'method': 'oauth_dialog', 'status': 'success_direct'})
-                elif 'login' in r1.url.lower():
-                    self.attempts.append({'method': 'oauth_dialog', 'status': 'redirected_to_login (IP/device mismatch)'})
-                elif 'checkpoint' in r1.url.lower():
-                    self.attempts.append({'method': 'oauth_dialog', 'status': 'redirected_to_checkpoint'})
-                else:
-                    action = "https://www.facebook.com/v18.0/dialog/oauth/confirm"
-                    m = re.search(r'<form[^>]+action="([^"]+)"', r1.text)
-                    if m:
-                        action = html_lib.unescape(m.group(1))
-                        if action.startswith('/'):
-                            action = "https://www.facebook.com" + action
-                    data = {}
-                    for m in re.finditer(r'<input[^>]+type="hidden"[^>]+name="([^"]+)"[^>]+value="([^"]*)"', r1.text):
-                        data[html_lib.unescape(m.group(1))] = html_lib.unescape(m.group(2))
-                    for m in re.finditer(r'<input[^>]+type="hidden"[^>]+value="([^"]*)"[^>]+name="([^"]+)"', r1.text):
-                        data[html_lib.unescape(m.group(2))] = html_lib.unescape(m.group(1))
-                    data.setdefault('client_id', '350685531728')
-                    data.setdefault('redirect_uri', 'fbconnect://success')
-                    data.setdefault('response_type', 'token')
-                    data.setdefault('display', 'popup')
-                    data.setdefault('__CONFIRM__', '1')
-                    r2 = s.post(action, data=data, timeout=20, allow_redirects=True)
-                    tok = self._find_token(r2.url) or self._find_token(r2.text)
-                    if tok:
-                        access_token = tok
-                        self.attempts.append({'method': 'oauth_confirm', 'status': 'success'})
-                    else:
-                        self.attempts.append({'method': 'oauth_confirm', 'status': f'failed ({r2.status_code}, url={r2.url[:40]})'})
-            except Exception as e:
-                self.attempts.append({'method': 'oauth_dialog', 'status': f'error: {e}'})
-
-        if not access_token:
-            return {
-                'success': False,
-                'error': 'EAA token nahi mila. Attempts dekho. Agar login/checkpoint redirect hai to IP/device mismatch hai — script ko usi phone (Termux) ya same WiFi pe chalao.',
-                'uid': uid,
-                'attempts': self.attempts
-            }
-
-        result = {
-            'success': True,
-            'method': 'cookie',
-            'smart_mode': True,
-            'uid': uid,
-            'access_token': access_token,
-            'original_token': {
-                'access_token': access_token,
-                'token_prefix': FacebookAppTokens.extract_token_prefix(access_token)
-            },
-            'cookies': {'c_user': uid, 'xs': xs_raw},
-            'attempts': self.attempts
-        }
-
-        long_lived = None
-        try:
-            ll = requests.get(
-                'https://graph.facebook.com/oauth/access_token',
-                params={
-                    'grant_type': 'fb_exchange_token',
-                    'client_id': '350685531728',
-                    'client_secret': '62f8ce9f74b12f84c123cc23437a4a32',
-                    'fb_exchange_token': access_token,
-                }, timeout=15
-            )
-            long_lived = ll.json().get('access_token')
-            if long_lived:
-                result['long_lived_token'] = {
-                    'access_token': long_lived,
-                    'note': '60 din valid — cookie se auto-converted'
-                }
-        except Exception:
-            pass
-
-        try:
-            info = requests.get(
-                'https://graph.facebook.com/debug_token',
-                params={
-                    'input_token': long_lived or access_token,
-                    'access_token': '350685531728|62f8ce9f74b12f84c123cc23437a4a32',
-                }, timeout=10
-            )
-            result['token_info'] = info.json().get('data', {})
-        except Exception:
-            pass
-
-        converted = {}
-        try:
-            fb = FacebookLogin.__new__(FacebookLogin)
-            fb.convert_token_to = FacebookAppTokens.get_all_app_keys()
-            token_for_conv = long_lived or access_token
-            for app_key in fb.convert_token_to:
-                conv = fb._convert_token(token_for_conv, app_key)
-                if conv:
-                    converted[app_key] = conv
-        except Exception:
-            pass
-        if converted:
-            result['converted_tokens'] = converted
-
-        return result
-
-
-# ===========================================
 # FLASK APP
 # ===========================================
 
 app = Flask(__name__)
-app.secret_key = os.environ.get('SECRET_KEY', 'smart_token_extractor_2024')
+app.secret_key = os.environ.get('SECRET_KEY', 'prince_aura_plus_secret_2026')
 login_sessions = {}
 
 HTML_TEMPLATE = '''
@@ -713,310 +447,908 @@ HTML_TEMPLATE = '''
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Token tols rk raja</title>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<title>PRINCE // AURA+ — VIP Token Suite</title>
+<link rel="icon" href="https://i.ibb.co/KjtjBDRP/file-00000000f49c821197fdc7fcda40847d.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 <style>
-* { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI', system-ui, sans-serif; }
 :root {
-    --gold: #ffd700; --pink: #ff69b4; --accent: #00e5ff;
-    --success: #00d68f; --danger: #ff4757; --warning: #ffaa00;
-    --text-primary: #ffd700; --text-secondary: #c8c8d8;
+    --bg-obsidian: #07080d;
+    --bg-elevated: rgba(16, 19, 31, 0.78);
+    --bg-card: rgba(23, 27, 44, 0.68);
+    --border-subtle: rgba(255, 255, 255, 0.08);
+    --border-aura: rgba(139, 92, 246, 0.45);
+    --gold: #f5c84c;
+    --violet: #8b5cf6;
+    --cyan: #22d3ee;
+    --emerald: #10b981;
+    --amber: #f59e0b;
+    --rose: #f43f5e;
+    --text-main: #f8fafc;
+    --text-muted: #94a3b8;
+    --mono: 'JetBrains Mono', ui-monospace, monospace;
+    --sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
 }
-html, body { min-height:100vh; overflow-x:hidden; color:var(--text-primary); }
-body {
-    background: linear-gradient(-45deg, #0f0c29, #302b63, #24243e, #1a0033, #000d1a);
-    background-size: 400% 400%;
-    animation: gradientBG 18s ease infinite;
+
+* { margin: 0; padding: 0; box-sizing: border-box; font-family: var(--sans); }
+
+html, body {
+    min-height: 100vh;
+    background: var(--bg-obsidian);
+    color: var(--text-main);
+    overflow-x: hidden;
+}
+
+/* Ambient Aura Mesh */
+.aura-bg {
+    position: fixed;
+    inset: 0;
+    z-index: -2;
+    background:
+        radial-gradient(circle at 12% 18%, rgba(139, 92, 246, 0.22), transparent 42%),
+        radial-gradient(circle at 88% 12%, rgba(34, 211, 238, 0.16), transparent 40%),
+        radial-gradient(circle at 50% 92%, rgba(245, 200, 76, 0.12), transparent 48%),
+        var(--bg-obsidian);
+}
+
+.aura-grid {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image:
+        linear-gradient(to right, rgba(255,255,255,0.03) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255,255,255,0.03) 1px, transparent 1px);
+    background-size: 48px 48px;
+    mask-image: radial-gradient(ellipse at center, black 35%, transparent 85%);
+}
+
+/* Top VIP Bar */
+.topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    background: rgba(7, 8, 13, 0.75);
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.topbar-inner {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.brand-lockup {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.brand-badge {
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    background: linear-gradient(135deg, var(--violet), var(--cyan));
+    display: grid;
+    place-items: center;
+    color: #07080d;
+    font-weight: 800;
+    font-size: 1rem;
+    box-shadow: 0 0 24px rgba(139, 92, 246, 0.45);
+}
+
+.brand-name {
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    font-size: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.vip-pill {
+    font-size: 0.65rem;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, rgba(245, 200, 76, 0.2), rgba(139, 92, 246, 0.25));
+    border: 1px solid rgba(245, 200, 76, 0.45);
+    color: var(--gold);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.status-cluster {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--text-muted);
+}
+
+.live-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--emerald);
+    box-shadow: 0 0 10px var(--emerald);
+    animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.45; transform: scale(0.85); }
+}
+
+/* Main Grid */
+.shell {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 32px 24px 64px;
+    display: grid;
+    grid-template-columns: 1.05fr 0.95fr;
+    gap: 28px;
+    align-items: start;
+}
+
+@media (max-width: 960px) {
+    .shell { grid-template-columns: 1fr; padding-top: 20px; }
+}
+
+.panel {
+    background: var(--bg-elevated);
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
+    border: 1px solid var(--border-subtle);
+    border-radius: 24px;
+    padding: 28px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.panel-vip {
+    border-color: rgba(139, 92, 246, 0.28);
+}
+
+/* Hero / Prince Identity */
+.identity-head {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    margin-bottom: 22px;
+}
+
+.avatar-ring {
     position: relative;
+    width: 78px;
+    height: 78px;
+    border-radius: 22px;
+    padding: 2px;
+    background: linear-gradient(135deg, var(--gold), var(--violet), var(--cyan));
+    flex-shrink: 0;
 }
-@keyframes gradientBG {
-    0%{background-position:0% 50%;} 50%{background-position:100% 50%;} 100%{background-position:0% 50%;}
+
+.avatar-ring img {
+    width: 100%;
+    height: 100%;
+    border-radius: 20px;
+    object-fit: cover;
+    background: #121524;
 }
-.container {
-    max-width:1200px; margin:0 auto; padding:30px 20px;
-    display:grid; grid-template-columns:1fr 1fr; gap:30px;
-    min-height:100vh; align-items:center;
+
+.hero-title {
+    font-size: 2rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    background: linear-gradient(110deg, #ffffff 10%, var(--gold) 52%, var(--cyan) 95%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    line-height: 1.15;
 }
-@media (max-width:860px) { .container{grid-template-columns:1fr;} }
-.hero-section, .login-form {
-    background: rgba(20,10,40,0.65);
-    backdrop-filter: blur(20px);
-    padding:35px 30px; border-radius:24px;
-    border:1px solid rgba(255,215,0,0.25);
-    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+
+.hero-sub {
+    color: var(--text-muted);
+    font-size: 0.92rem;
+    margin-top: 6px;
 }
-.title {
-    font-size:2.4rem; font-weight:900; text-align:center;
-    background: linear-gradient(135deg, #ffd700 0%, #ff69b4 50%, #00e5ff 100%);
-    -webkit-background-clip:text;
-    -webkit-text-fill-color:transparent;
-    margin-bottom:10px;
+
+.metrics-strip {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 22px;
 }
-.form-title { font-size:1.5rem; margin-bottom:20px; text-align:center; color:#ffd700; }
-.form-group { position:relative; margin-bottom:20px; }
-.form-group input {
-    width:100%; padding:14px 18px;
-    background: rgba(255,255,255,0.05);
-    border:2px solid rgba(255,215,0,0.2);
-    border-radius:12px;
-    color:#fff; font-size:1rem;
+
+.metric-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: 16px;
+    padding: 14px 16px;
 }
-.form-group input:focus { outline:none; border-color: var(--gold); }
-.form-group label {
-    position:absolute; left:18px; top:50%;
-    transform: translateY(-50%);
-    color: var(--text-secondary);
-    transition: all 0.3s ease; pointer-events:none;
+
+.metric-val {
+    font-family: var(--mono);
+    font-size: 1.15rem;
+    font-weight: 600;
+    color: var(--cyan);
 }
-.form-group input:focus + label,
-.form-group input:not(:placeholder-shown) + label {
-    top:-9px; left:14px; font-size:0.75rem;
-    color: var(--gold); background: #0f0c29; padding: 0 8px;
+
+.metric-lbl {
+    font-size: 0.74rem;
+    color: var(--text-muted);
+    margin-top: 3px;
 }
-.btn, .cookie-btn {
-    width:100%; padding:14px;
-    background: linear-gradient(135deg, #ffd700, #ff69b4);
-    color:#0f0c29; border:none; border-radius:12px;
-    font-size:1rem; font-weight:800; cursor:pointer;
-    text-transform:uppercase;
+
+.capability-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
 }
-.cookie-section {
-    margin-top:25px; padding:20px;
-    background: rgba(0,229,255,0.05);
-    border-radius:14px;
-    border:1px dashed rgba(0,229,255,0.35);
+
+@media (max-width: 540px) {
+    .capability-grid, .metrics-strip { grid-template-columns: 1fr; }
 }
-.cookie-section textarea {
-    width:100%; padding:12px;
-    background: rgba(0,0,0,0.4);
-    border:1px solid rgba(0,229,255,0.25);
-    border-radius:10px;
-    color:#fff; font-family: monospace; font-size:0.78rem;
-    min-height:80px;
+
+.cap-card {
+    background: rgba(255, 255, 255, 0.025);
+    border: 1px solid var(--border-subtle);
+    border-radius: 16px;
+    padding: 16px;
+    transition: transform 0.2s ease, border-color 0.2s ease;
 }
-.cookie-btn { margin-top:10px; background: linear-gradient(135deg, #00e5ff, #ff69b4); }
-.alert { padding:12px; border-radius:10px; margin:15px 0; display:none; }
-.alert-success { background: rgba(0,214,143,0.15); color:#00d68f; }
-.alert-error { background: rgba(255,71,87,0.15); color:#ff4757; }
-.alert-warning { background: rgba(255,170,0,0.15); color:#ffaa00; }
-.results-section {
-    display:none; margin-top:20px; padding:18px;
-    background: rgba(255,215,0,0.05); border-radius:14px;
-    border:1px solid rgba(255,215,0,0.3);
-    max-height: 500px; overflow-y:auto;
+
+.cap-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--border-aura);
 }
-.token-box {
-    background: rgba(0,0,0,0.45);
-    padding:12px; border-radius:10px; margin:10px 0;
-    word-break: break-all; font-family: monospace;
-    font-size:0.8rem; color:#e0e0f0;
-    border:1px solid rgba(255,215,0,0.15);
+
+.cap-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    background: rgba(139, 92, 246, 0.16);
+    color: var(--gold);
+    margin-bottom: 10px;
+    font-size: 0.95rem;
 }
-.token-title {
-    color: var(--gold); font-weight:700; margin-bottom:6px;
-    display:flex; justify-content:space-between; align-items:center;
+
+.cap-card h3 { font-size: 0.92rem; font-weight: 700; margin-bottom: 4px; }
+.cap-card p { font-size: 0.78rem; color: var(--text-muted); line-height: 1.45; }
+
+/* Form Card */
+.card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border-subtle);
 }
-.copy-btn {
-    background: linear-gradient(135deg, #ffd700, #ff69b4);
-    color:#0f0c29; border:none; padding:4px 10px;
-    border-radius:6px; cursor:pointer; font-size:0.7rem; font-weight:700;
+
+.card-header h2 {
+    font-size: 1.15rem;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.card-tag {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--cyan);
+    background: rgba(34, 211, 238, 0.1);
+    border: 1px solid rgba(34, 211, 238, 0.25);
+    padding: 4px 10px;
+    border-radius: 999px;
+}
+
+.smart-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 14px 16px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, rgba(139, 92, 246, 0.14), rgba(34, 211, 238, 0.08));
+    border: 1px solid rgba(139, 92, 246, 0.32);
+    margin-bottom: 18px;
+}
+
+.smart-meta strong { display: block; font-size: 0.9rem; }
+.smart-meta span { font-size: 0.76rem; color: var(--text-muted); }
+
+.switch { position: relative; display: inline-block; width: 48px; height: 26px; flex-shrink: 0; }
+.switch input { opacity: 0; width: 0; height: 0; }
+.slider {
+    position: absolute; inset: 0; cursor: pointer;
+    background: rgba(255,255,255,0.14);
+    border-radius: 999px; transition: 0.3s;
+    border: 1px solid var(--border-subtle);
+}
+.slider:before {
+    content: ""; position: absolute; width: 18px; height: 18px;
+    left: 3px; bottom: 3px; border-radius: 50%; background: #fff; transition: 0.3s;
+}
+input:checked + .slider {
+    background: linear-gradient(135deg, var(--violet), var(--cyan));
+    border-color: transparent;
+}
+input:checked + .slider:before { transform: translateX(22px); }
+
+.field {
+    position: relative;
+    margin-bottom: 16px;
+}
+
+.field label {
+    display: block;
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.field input {
+    width: 100%;
+    padding: 13px 44px 13px 15px;
+    border-radius: 14px;
+    background: rgba(7, 8, 13, 0.72);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-main);
+    font-size: 0.95rem;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.field input:focus {
+    outline: none;
+    border-color: var(--cyan);
+    box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.16);
+}
+
+.eye-btn {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 0.95rem;
+    padding: 4px;
+}
+.eye-btn:hover { color: var(--gold); }
+
+.btn-primary {
+    width: 100%;
+    padding: 15px 20px;
+    border: none;
+    border-radius: 14px;
+    background: linear-gradient(135deg, var(--gold) 0%, #f59e0b 45%, var(--violet) 100%);
+    color: #07080d;
+    font-weight: 800;
+    font-size: 0.98rem;
+    letter-spacing: 0.03em;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    box-shadow: 0 12px 30px rgba(139, 92, 246, 0.35);
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.btn-primary:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 16px 36px rgba(245, 200, 76, 0.35);
+}
+
+.btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.spinner {
+    width: 18px; height: 18px;
+    border: 2.5px solid rgba(7, 8, 13, 0.25);
+    border-top-color: #07080d;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Alerts */
+.alert {
+    display: none;
+    padding: 12px 15px;
+    border-radius: 14px;
+    font-size: 0.86rem;
+    margin-bottom: 16px;
+    border: 1px solid transparent;
+}
+.alert-success { background: rgba(16, 185, 129, 0.14); border-color: rgba(16, 185, 129, 0.4); color: #6ee7b7; }
+.alert-error { background: rgba(244, 63, 94, 0.14); border-color: rgba(244, 63, 94, 0.4); color: #fda4af; }
+.alert-warning { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.4); color: #fcd34d; }
+
+/* Results Drawer */
+.results {
+    display: none;
+    margin-top: 22px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border-subtle);
+}
+
+.tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+}
+
+.tab-btn {
+    padding: 7px 13px;
+    border-radius: 10px;
+    border: 1px solid var(--border-subtle);
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.tab-btn.active {
+    background: rgba(139, 92, 246, 0.22);
+    border-color: var(--violet);
+    color: #fff;
+}
+
+.tab-pane { display: none; max-height: 440px; overflow-y: auto; padding-right: 4px; }
+.tab-pane.active { display: block; }
+
+.token-card {
+    background: rgba(7, 8, 13, 0.78);
+    border: 1px solid var(--border-subtle);
+    border-radius: 14px;
+    padding: 13px 15px;
+    margin-bottom: 10px;
+}
+
+.token-card.featured {
+    border-color: rgba(245, 200, 76, 0.55);
+    background: linear-gradient(135deg, rgba(245, 200, 76, 0.08), rgba(139, 92, 246, 0.08));
+}
+
+.token-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--gold);
+}
+
+.token-val {
+    font-family: var(--mono);
+    font-size: 0.76rem;
+    color: #e2e8f0;
+    word-break: break-all;
+    line-height: 1.5;
+}
+
+.copy-chip {
+    background: rgba(255, 255, 255, 0.09);
+    color: #fff;
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+    padding: 4px 10px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.copy-chip:hover { background: var(--cyan); color: #07080d; border-color: transparent; }
+
+.info-strip {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 12px;
+}
+.info-box {
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    padding: 10px;
+    font-size: 0.75rem;
+}
+.info-box span { color: var(--text-muted); display: block; }
+.info-box strong { font-family: var(--mono); color: var(--cyan); }
+
+.log-item {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    margin-bottom: 6px;
+}
+
+/* 2FA Modal */
+.modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: rgba(4, 5, 10, 0.85);
+    backdrop-filter: blur(10px);
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.modal-card {
+    width: 100%;
+    max-width: 440px;
+    background: #101320;
+    border: 1px solid rgba(245, 158, 11, 0.45);
+    border-radius: 22px;
+    padding: 28px;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7);
+}
+
+.modal-actions { display: flex; gap: 10px; margin-top: 16px; }
+.btn-ghost {
+    flex: 1; padding: 13px; border-radius: 12px;
+    border: 1px solid rgba(244, 63, 94, 0.4);
+    background: rgba(244, 63, 94, 0.12);
+    color: #fda4af; font-weight: 700; cursor: pointer;
 }
 </style>
 </head>
 <body>
-<div class="container">
-    <div class="hero-section">
-        <h1 class="title">Token tols rk raja</h1>
-        <p style="text-align:center; color:#c8c8d8; margin-top:10px;">
-            🧠 Smart Login + 🍪 Cookie Login (Checkpoint Bypass)
-        </p>
-        <div style="margin-top:25px; font-size:0.85rem; color:#c8c8d8; line-height:1.7;">
-            <b style="color:#ffd700;">💡 Cookie Login Tip:</b><br>
-            1. Mobile/Termux ya same WiFi pe script chalao (Render IP block karta hai).<br>
-            2. Poori cookie string paste karo (<code>datr, sb, c_user, xs, fr</code>).<br>
-            3. Token milne ke baad Long-Lived (60 din) + all-app tokens auto convert honge.
+<div class="aura-bg"></div>
+<div class="aura-grid"></div>
+
+<header class="topbar">
+    <div class="topbar-inner">
+        <div class="brand-lockup">
+            <div class="brand-badge">P</div>
+            <div class="brand-name">PRINCE // AURA+ <span class="vip-pill">VIP Suite</span></div>
+        </div>
+        <div class="status-cluster">
+            <span class="live-dot"></span>
+            <span>ENGINE ONLINE</span>
         </div>
     </div>
+</header>
 
-    <div class="login-form">
-        <h2 class="form-title">🔐 Login to Facebook</h2>
+<main class="shell">
+    <section class="panel panel-vip">
+        <div class="identity-head">
+            <div class="avatar-ring">
+                <img src="https://i.ibb.co/KjtjBDRP/file-00000000f49c821197fdc7fcda40847d.png"
+                     alt="Prince"
+                     onerror="this.src='https://via.placeholder.com/80/8b5cf6/ffffff?text=P'">
+            </div>
+            <div>
+                <h1 class="hero-title">Prince Aura+ Extractor</h1>
+                <p class="hero-sub">VIP multi-client session &amp; 60-day token conversion console.</p>
+            </div>
+        </div>
+
+        <div class="metrics-strip">
+            <div class="metric-card">
+                <div class="metric-val">4x</div>
+                <div class="metric-lbl">Smart Fallback Chains</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-val">60d</div>
+                <div class="metric-lbl">Auto Long-Lived</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-val">6 Apps</div>
+                <div class="metric-lbl">Session Targets</div>
+            </div>
+        </div>
+
+        <div class="capability-grid">
+            <div class="cap-card">
+                <div class="cap-icon"><i class="fas fa-lock"></i></div>
+                <h3>AES-GCM Payload</h3>
+                <p>RSA + GCM password encryption before dispatch.</p>
+            </div>
+            <div class="cap-card">
+                <div class="cap-icon"><i class="fas fa-infinity"></i></div>
+                <h3>Extended Validity</h3>
+                <p>Automatic exchange for long-lived Graph tokens.</p>
+            </div>
+            <div class="cap-card">
+                <div class="cap-icon"><i class="fas fa-layer-group"></i></div>
+                <h3>Smart Retry</h3>
+                <p>Cycles FB4A, Messenger, Lite, and retry profiles.</p>
+            </div>
+            <div class="cap-card">
+                <div class="cap-icon"><i class="fas fa-shield-halved"></i></div>
+                <h3>2FA Handshake</h3>
+                <p>Inline OTP verification with session persistence.</p>
+            </div>
+        </div>
+    </section>
+
+    <section class="panel">
+        <div class="card-header">
+            <h2><i class="fas fa-terminal" style="color:var(--cyan);"></i> Session Console</h2>
+            <span class="card-tag">AURA+ v4</span>
+        </div>
+
         <div class="alert" id="alert"></div>
 
         <form id="loginForm">
-            <div class="form-group">
-                <input type="text" id="email" placeholder=" " required>
-                <label>Email / Phone</label>
+            <div class="smart-bar">
+                <div class="smart-meta">
+                    <strong>Smart Mode Engine</strong>
+                    <span>Auto fallback + 60-day token conversion</span>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="smartMode" checked>
+                    <span class="slider"></span>
+                </label>
             </div>
-            <div class="form-group">
-                <input type="password" id="password" placeholder=" " required>
-                <label>Password</label>
+
+            <div class="field">
+                <label for="email">Account Identifier</label>
+                <input type="text" id="email" placeholder="Email, UID, or phone" required>
             </div>
-            <button type="submit" class="btn" id="loginBtn">
-                <span id="btnText">Extract Token 🚀</span>
+
+            <div class="field">
+                <label for="password">Password</label>
+                <input type="password" id="password" placeholder="Enter account password" required>
+                <button type="button" class="eye-btn" onclick="togglePassword()" aria-label="Toggle password">
+                    <i class="fas fa-eye"></i>
+                </button>
+            </div>
+
+            <button type="submit" class="btn-primary" id="loginBtn">
+                <span id="btnText">Launch Extraction</span>
+                <span id="btnLoading" class="spinner" style="display:none;"></span>
             </button>
         </form>
 
-        <div class="cookie-section">
-            <h3 style="color:#00e5ff; font-size:0.95rem; margin-bottom:8px;">🍪 Cookie Login</h3>
-            <p style="font-size:0.75rem; color:#c8c8d8; margin-bottom:8px;">
-                Poori cookie string paste karo (<b>datr, sb, c_user, xs, fr</b>)
-            </p>
-            <textarea id="cookieInput" placeholder="c_user=...; xs=...; datr=...; sb=..."></textarea>
-            <button onclick="cookieLogin()" class="cookie-btn" id="cookieBtn">
-                🚀 Cookie se Token Nikaalo
-            </button>
-        </div>
+        <div class="results" id="results">
+            <div class="info-strip" id="tokenInfoStrip"></div>
 
-        <div class="results-section" id="results"></div>
+            <div class="tabs">
+                <button type="button" class="tab-btn active" data-tab="primary">Core &amp; Cookies</button>
+                <button type="button" class="tab-btn" data-tab="converted">App Tokens</button>
+                <button type="button" class="tab-btn" data-tab="logs">Trace Log</button>
+            </div>
+
+            <div class="tab-pane active" id="pane-primary">
+                <div id="longLivedBox"></div>
+                <div class="token-card">
+                    <div class="token-head">
+                        <span><i class="fas fa-key"></i> Original Token</span>
+                        <button type="button" class="copy-chip" onclick="copyById('originalTokenText')">Copy</button>
+                    </div>
+                    <div class="token-val" id="originalTokenText">-</div>
+                </div>
+                <div class="token-card">
+                    <div class="token-head">
+                        <span><i class="fas fa-cookie-bite"></i> Session Cookies</span>
+                        <button type="button" class="copy-chip" onclick="copyById('cookiesText')">Copy</button>
+                    </div>
+                    <div class="token-val" id="cookiesText">No cookies</div>
+                </div>
+            </div>
+
+            <div class="tab-pane" id="pane-converted">
+                <div id="convertedTokens"></div>
+            </div>
+
+            <div class="tab-pane" id="pane-logs">
+                <div id="attemptsLog"></div>
+            </div>
+        </div>
+    </section>
+</main>
+
+<div class="modal-backdrop" id="twofaModal">
+    <div class="modal-card">
+        <h3 style="color:var(--amber); margin-bottom:8px; display:flex; align-items:center; gap:8px;">
+            <i class="fas fa-key"></i> Two-Factor Verification
+        </h3>
+        <p style="color:var(--text-muted); font-size:0.86rem; margin-bottom:16px;">
+            Enter the OTP sent to your authenticator app, SMS, or WhatsApp.
+        </p>
+        <div class="field">
+            <label for="otpCode">OTP Code</label>
+            <input type="text" id="otpCode" maxlength="8" placeholder="6-digit code">
+        </div>
+        <div class="modal-actions">
+            <button type="button" class="btn-primary" onclick="submitOTP()" style="flex:1;">Verify OTP</button>
+            <button type="button" class="btn-ghost" onclick="close2FAModal()">Cancel</button>
+        </div>
     </div>
 </div>
 
 <script>
-function showAlert(msg, type) {
-    const a = document.getElementById('alert');
-    a.textContent = msg;
-    a.className = 'alert alert-' + (type || 'error');
-    a.style.display = 'block';
-    setTimeout(() => a.style.display = 'none', 8000);
-}
-function copyToken(id) {
-    const t = document.getElementById(id).textContent;
-    navigator.clipboard.writeText(t).then(() => showAlert('✅ Copied!', 'success'));
+let twofaData = null;
+
+document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('pane-' + btn.dataset.tab).classList.add('active');
+    });
+});
+
+function showAlert(msg, type = 'error') {
+    const el = document.getElementById('alert');
+    el.textContent = msg;
+    el.className = 'alert alert-' + type;
+    el.style.display = 'block';
+    clearTimeout(window.__alertTimer);
+    window.__alertTimer = setTimeout(() => { el.style.display = 'none'; }, 6000);
 }
 
-function renderCommon(data, results) {
-    let html = '';
-    if (data.token_info && Object.keys(data.token_info).length) {
-        const i = data.token_info;
-        const exp = i.expires_at ? new Date(i.expires_at * 1000).toLocaleString() : 'Never';
-        html += `<div class="token-box" style="border-color:#00e5ff;">
-            <b style="color:#00e5ff;">📊 Token Info</b><br>
-            App ID: <b>${i.app_id || '-'}</b> | Valid: <b>${i.is_valid ? '✅' : '❌'}</b> | Expires: <b>${exp}</b>
-        </div>`;
-    }
-    if (data.long_lived_token) {
-        html += `<div class="token-box" style="border-color:#ffd700; background:rgba(255,215,0,0.08);">
-            <div class="token-title">
-                <span>🔥 Long-Lived Token (60 days)</span>
-                <button class="copy-btn" onclick="copyToken('llText')">Copy</button>
-            </div>
-            <div id="llText">${data.long_lived_token.access_token}</div>
-            <div style="font-size:0.72rem; color:#ffd700; margin-top:6px;">${data.long_lived_token.note || ''}</div>
-        </div>`;
-    }
-    const orig = (data.original_token && data.original_token.access_token) || data.access_token || '-';
-    if (orig && orig !== '-') {
-        html += `<div class="token-box">
-            <div class="token-title">
-                <span>🔑 Access Token</span>
-                <button class="copy-btn" onclick="copyToken('origText')">Copy</button>
-            </div>
-            <div id="origText">${orig}</div>
-        </div>`;
-    }
-    if (data.converted_tokens && Object.keys(data.converted_tokens).length) {
-        const names = {
-            FB_ANDROID:'Facebook Android', MESSENGER_ANDROID:'Messenger',
-            FB_LITE:'FB Lite', MESSENGER_LITE:'Messenger Lite',
-            ADS_MANAGER_ANDROID:'Ads Manager', PAGES_MANAGER_ANDROID:'Pages Manager'
-        };
-        html += '<h4 style="color:#ffd700; margin:12px 0 6px; font-size:0.9rem;">🔄 Converted Tokens</h4>';
-        for (const [k, v] of Object.entries(data.converted_tokens)) {
-            html += `<div class="token-box">
-                <div class="token-title">
-                    <span>📱 ${names[k] || k}</span>
-                    <button class="copy-btn" onclick="copyToken('tk_${k}')">Copy</button>
-                </div>
-                <div id="tk_${k}">${v.access_token}</div>
-            </div>`;
-        }
-    }
-    if (data.attempts && data.attempts.length) {
-        html += '<div style="margin-top:12px; font-size:0.75rem; color:#c8c8d8;"><b>🧠 Attempts:</b><br>';
-        data.attempts.forEach(a => {
-            html += `• ${a.method}${a.client ? ' ('+a.client+')' : ''} → ${a.status}<br>`;
-        });
-        html += '</div>';
-    }
-    results.innerHTML = html;
-    results.style.display = 'block';
+function togglePassword() {
+    const inp = document.getElementById('password');
+    const ic = document.querySelector('.eye-btn i');
+    const show = inp.type === 'password';
+    inp.type = show ? 'text' : 'password';
+    ic.className = show ? 'fas fa-eye-slash' : 'fas fa-eye';
 }
 
-function cookieLogin() {
-    const cookies = document.getElementById('cookieInput').value.trim();
-    if (!cookies) return showAlert('Cookies paste karo', 'error');
-    if (!cookies.includes('c_user') || !cookies.includes('xs')) {
-        return showAlert('c_user aur xs cookies zaroori hain', 'error');
-    }
-    const btn = document.getElementById('cookieBtn');
-    btn.disabled = true;
-    btn.textContent = 'Extracting...';
-    fetch('/cookie_login', {
+function copyById(id) {
+    const text = document.getElementById(id)?.textContent || '';
+    if (!text || text === '-') return;
+    navigator.clipboard.writeText(text).then(() => showAlert('Copied to clipboard.', 'success'));
+}
+
+function setLoading(on) {
+    const btn = document.getElementById('loginBtn');
+    btn.disabled = on;
+    document.getElementById('btnText').style.display = on ? 'none' : 'inline';
+    document.getElementById('btnLoading').style.display = on ? 'inline-block' : 'none';
+}
+
+function show2FAModal(data) {
+    twofaData = data;
+    document.getElementById('twofaModal').style.display = 'flex';
+    document.getElementById('otpCode').focus();
+}
+
+function close2FAModal() {
+    document.getElementById('twofaModal').style.display = 'none';
+    twofaData = null;
+}
+
+function submitOTP() {
+    const otp = document.getElementById('otpCode').value.trim();
+    if (!otp) return showAlert('Please enter the OTP code.', 'error');
+    setLoading(true);
+    fetch('/verify_2fa', {
         method: 'POST',
-        headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({cookies})
-    }).then(r => r.json()).then(d => {
-        const results = document.getElementById('results');
-        if (d.success) {
-            results.innerHTML = '<h3 style="color:#00e5ff; text-align:center;">🍪 Cookie Login Successful</h3>';
-            renderCommon(d, results);
-            showAlert('✅ Cookie se token nikal gaya!', 'success');
-        } else {
-            showAlert('❌ ' + (d.error || 'Failed'), 'error');
-            let att = '';
-            if (d.attempts && d.attempts.length) {
-                att = '<br><br><b style="color:#ffd700;">Attempts:</b><br>';
-                d.attempts.forEach(a => { att += `• ${a.method} → ${a.status}<br>`; });
-            }
-            results.innerHTML = `<div class="token-box" style="border-color:#ff4757; color:#ff4757;">
-                <b>❌ Cookie Login Failed</b><br><br>${d.error || 'Unknown error'}${att}
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ session_id: twofaData.session_id, otp_code: otp })
+    })
+    .then(r => r.json())
+    .then(d => {
+        if (d.success) { showResults(d); close2FAModal(); }
+        else showAlert(d.error || 'OTP verification failed.', 'error');
+    })
+    .catch(err => showAlert('Network error: ' + err, 'error'))
+    .finally(() => setLoading(false));
+}
+
+function showResults(data) {
+    const info = data.token_info || {};
+    const exp = info.expires_at ? new Date(info.expires_at * 1000).toLocaleDateString() : 'Never';
+    document.getElementById('tokenInfoStrip').innerHTML = `
+        <div class="info-box"><span>App ID</span><strong>${info.app_id || '-'}</strong></div>
+        <div class="info-box"><span>Status</span><strong>${info.is_valid ? 'VALID' : 'CHECK'}</strong></div>
+        <div class="info-box"><span>Expires</span><strong>${exp}</strong></div>
+    `;
+
+    const llBox = document.getElementById('longLivedBox');
+    if (data.long_lived_token) {
+        llBox.innerHTML = `
+            <div class="token-card featured">
+                <div class="token-head">
+                    <span><i class="fas fa-crown"></i> Long-Lived Token (60 Days)</span>
+                    <button type="button" class="copy-chip" onclick="copyById('llText')">Copy</button>
+                </div>
+                <div class="token-val" id="llText">${data.long_lived_token.access_token}</div>
             </div>`;
-            results.style.display = 'block';
-        }
-    }).catch(e => showAlert('Network: ' + e, 'error'))
-      .finally(() => {
-          btn.disabled = false;
-          btn.textContent = '🚀 Cookie se Token Nikaalo';
-      });
+    } else {
+        llBox.innerHTML = '';
+    }
+
+    document.getElementById('originalTokenText').textContent = data.original_token?.access_token || '-';
+    document.getElementById('cookiesText').textContent = data.cookies?.string || 'No cookies';
+
+    const conv = document.getElementById('convertedTokens');
+    const labels = {
+        FB_ANDROID: 'Facebook Android',
+        MESSENGER_ANDROID: 'Messenger',
+        FB_LITE: 'FB Lite',
+        MESSENGER_LITE: 'Messenger Lite',
+        ADS_MANAGER_ANDROID: 'Ads Manager',
+        PAGES_MANAGER_ANDROID: 'Pages Manager'
+    };
+    const entries = Object.entries(data.converted_tokens || {});
+    if (entries.length) {
+        conv.innerHTML = entries.map(([k, v]) => `
+            <div class="token-card">
+                <div class="token-head">
+                    <span>${labels[k] || k}</span>
+                    <button type="button" class="copy-chip" onclick="copyById('tk_${k}')">Copy</button>
+                </div>
+                <div class="token-val" id="tk_${k}">${v.access_token}</div>
+            </div>
+        `).join('');
+    } else {
+        conv.innerHTML = '<div class="log-item">No converted app tokens returned.</div>';
+    }
+
+    const logs = data.attempts || [];
+    document.getElementById('attemptsLog').innerHTML = logs.length
+        ? logs.map(a => `<div class="log-item">[${a.method}] ${a.client} -> <strong>${a.status}</strong></div>`).join('')
+        : '<div class="log-item">Direct login mode used (no fallback trace).</div>';
+
+    document.getElementById('results').style.display = 'block';
+    showAlert('Extraction complete.', 'success');
 }
 
 document.getElementById('loginForm').addEventListener('submit', function(e) {
     e.preventDefault();
     const email = document.getElementById('email').value.trim();
     const password = document.getElementById('password').value.trim();
-    if (!email || !password) return showAlert('Email aur password bharo', 'error');
-    const btn = document.getElementById('loginBtn');
-    btn.disabled = true;
-    document.getElementById('btnText').textContent = 'Extracting...';
+    if (!email || !password) return showAlert('Fill in both credentials.', 'error');
+
+    setLoading(true);
     fetch('/login', {
         method: 'POST',
-        headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({email, password, smart: true})
-    }).then(r => r.json()).then(d => {
-        const results = document.getElementById('results');
-        if (d.success) {
-            results.innerHTML = '<h3 style="color:#ffd700; text-align:center;">✅ Login Successful</h3>';
-            renderCommon(d, results);
-            showAlert('✅ Token extracted!', 'success');
-        } else if (d.requires_checkpoint) {
-            showAlert('🛡️ Security Checkpoint — Cookie Login use karo', 'warning');
-            results.innerHTML = `<div class="token-box" style="border-color:#ffaa00; color:#ffaa00;">
-                <b>🛡️ Checkpoint Detected</b><br>Old ID pe FB ne suspicious login flag kiya. Browser se login karke Cookie Login use karo.
-            </div>`;
-            results.style.display = 'block';
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            email,
+            password,
+            smart: document.getElementById('smartMode').checked
+        })
+    })
+    .then(r => r.json())
+    .then(d => {
+        if (d.success) showResults(d);
+        else if (d.requires_2fa) {
+            show2FAModal(d);
+            showAlert('2FA required — submit OTP in modal.', 'warning');
         } else {
-            showAlert(d.error || 'Login failed', 'error');
+            showAlert(d.error || 'Login failed.', 'error');
         }
-    }).catch(e => showAlert('Network: ' + e, 'error'))
-      .finally(() => {
-          btn.disabled = false;
-          document.getElementById('btnText').textContent = 'Extract Token 🚀';
-      });
+    })
+    .catch(err => showAlert('Network error: ' + err, 'error'))
+    .finally(() => setLoading(false));
+});
+
+document.getElementById('otpCode').addEventListener('keypress', e => {
+    if (e.key === 'Enter') submitOTP();
 });
 </script>
 </body>
 </html>
 '''
+
 
 # ===========================================
 # FLASK ROUTES
@@ -1025,6 +1357,7 @@ document.getElementById('loginForm').addEventListener('submit', function(e) {
 @app.route('/')
 def index():
     return render_template_string(HTML_TEMPLATE)
+
 
 @app.route('/login', methods=['POST'])
 def login():
@@ -1040,32 +1373,144 @@ def login():
         if smart:
             extractor = SmartTokenExtractor(email, password)
             result = extractor.extract()
+            fb_login_ref = extractor.fb_login
         else:
-            fb_login_ref = FacebookLogin(uid_phone_mail=email, password=password, convert_all_tokens=True)
+            fb_login_ref = FacebookLogin(
+                uid_phone_mail=email,
+                password=password,
+                convert_all_tokens=True
+            )
             result = fb_login_ref.login()
 
+        if result.get('requires_2fa'):
+            session_id = str(uuid.uuid4())
+            login_sessions[session_id] = {
+                'fb_login': fb_login_ref,
+                'data': result,
+                'smart': smart,
+                'timestamp': time.time(),
+            }
+            for sid in list(login_sessions.keys()):
+                if time.time() - login_sessions[sid]['timestamp'] > 600:
+                    del login_sessions[sid]
+            result['session_id'] = session_id
+
         return jsonify(result)
+
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)})
 
-@app.route('/cookie_login', methods=['POST'])
-def cookie_login():
+
+@app.route('/verify_2fa', methods=['POST'])
+def verify_2fa():
     try:
         data = request.get_json()
-        cookie_string = data.get('cookies', '').strip()
-        if not cookie_string:
-            return jsonify({'success': False, 'error': 'Cookies required'})
-        extractor = CookieTokenExtractor(cookie_string)
-        result = extractor.extract()
-        return jsonify(result)
+        session_id = data.get('session_id')
+        otp_code = data.get('otp_code')
+
+        if not session_id or not otp_code:
+            return jsonify({'success': False, 'error': 'Session ID and OTP required'})
+        if session_id not in login_sessions:
+            return jsonify({'success': False, 'error': 'Session expired'})
+
+        session_data = login_sessions[session_id]
+        fb_login = session_data['fb_login']
+        twofa_data = session_data['data']
+
+        data_2fa = {
+            'locale': 'vi_VN',
+            'format': 'json',
+            'email': fb_login.uid_phone_mail,
+            'device_id': fb_login.device_id,
+            'access_token': fb_login.ACCESS_TOKEN,
+            'generate_session_cookies': 'true',
+            'generate_machine_id': '1',
+            'twofactor_code': otp_code,
+            'credentials_type': 'two_factor',
+            'error_detail_type': 'button_with_disabled',
+            'first_factor': twofa_data['login_first_factor'],
+            'password': fb_login.password,
+            'userid': twofa_data['uid'],
+            'machine_id': twofa_data['login_first_factor']
+        }
+
+        response = fb_login.session.post(
+            fb_login.API_URL, data=data_2fa, headers=fb_login.headers, timeout=30
+        )
+        response_json = response.json()
+
+        if 'access_token' in response_json:
+            result = fb_login._parse_success_response(response_json)
+
+            original = result.get('original_token', {}).get('access_token')
+            if original:
+                try:
+                    r = requests.get(
+                        "https://graph.facebook.com/oauth/access_token",
+                        params={
+                            "grant_type": "fb_exchange_token",
+                            "client_id": "350685531728",
+                            "client_secret": "62f8ce9f74b12f84c123cc23437a4a32",
+                            "fb_exchange_token": original,
+                        }, timeout=15,
+                    )
+                    ll = r.json().get("access_token")
+                    if ll:
+                        result["long_lived_token"] = {
+                            "access_token": ll,
+                            "note": "60 दिन वैध — 2FA के बाद auto-converted",
+                        }
+                except Exception:
+                    pass
+
+                try:
+                    r = requests.get(
+                        "https://graph.facebook.com/debug_token",
+                        params={
+                            "input_token": original,
+                            "access_token": "350685531728|62f8ce9f74b12f84c123cc23437a4a32",
+                        }, timeout=10,
+                    )
+                    result["token_info"] = r.json().get("data", {})
+                except Exception:
+                    pass
+
+            result["smart_mode"] = session_data.get('smart', False)
+            result["method_used"] = "2fa"
+
+            if session_id in login_sessions:
+                del login_sessions[session_id]
+            return jsonify(result)
+        else:
+            return jsonify({
+                'success': False,
+                'error': response_json.get('error', {}).get('message', 'OTP failed')
+            })
+
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)})
 
+
+def cleanup_sessions():
+    while True:
+        time.sleep(300)
+        now = time.time()
+        for sid in list(login_sessions.keys()):
+            if now - login_sessions[sid]['timestamp'] > 600:
+                del login_sessions[sid]
+
+threading.Thread(target=cleanup_sessions, daemon=True).start()
+
+
+# ===========================================
+# MAIN
+# ===========================================
 if __name__ == '__main__':
     print("=" * 60)
-    print("  Smart Token Extractor + Cookie Login (READY)")
+    print("  PRINCE // AURA+ — VIP Token Suite")
     print("=" * 60)
     port = int(os.environ.get("PORT", 5000))
     host = os.environ.get("HOST", "0.0.0.0")
-    print(f"🚀 Server: http://{host}:{port}\n")
+    print(f"\nServer: http://{host}:{port}")
+    print("Press Ctrl+C to stop\n")
     app.run(debug=False, host=host, port=port)
