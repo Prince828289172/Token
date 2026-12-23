@@ -25,7 +25,7 @@ except ImportError:
     sys.exit()
 
 # ===========================================
-# ORIGINAL CLASSES (UNCHANGED + FALLBACK)
+# ORIGINAL CLASSES (UNCHANGED)
 # ===========================================
 
 class FacebookPasswordEncryptor:
@@ -219,17 +219,6 @@ class FacebookLogin:
                 }, timeout=15
             )
             result = response.json()
-            if 'access_token' not in result:
-                response = requests.get(
-                    'https://api.facebook.com/method/auth.getSessionforApp',
-                    params={
-                        'access_token': access_token,
-                        'format': 'json',
-                        'new_app_id': app_id,
-                        'generate_session_cookies': '1'
-                    }, timeout=15
-                )
-                result = response.json()
             if 'access_token' in result:
                 token = result['access_token']
                 prefix = FacebookAppTokens.extract_token_prefix(token)
@@ -310,7 +299,7 @@ class FacebookLogin:
 
 
 # ===========================================
-# SMART TOKEN EXTRACTOR
+# SMART TOKEN EXTRACTOR (NEW)
 # ===========================================
 
 class SmartTokenExtractor:
@@ -329,6 +318,7 @@ class SmartTokenExtractor:
         self.fb_login = None
 
     def extract(self):
+        # Method 1: Standard
         result = self._try_method("standard", None)
         if result.get("success"):
             return self._finalize(result, "standard")
@@ -338,6 +328,7 @@ class SmartTokenExtractor:
             result["attempts"] = self.attempts
             return result
 
+        # Method 2: Messenger
         result = self._try_method("alt", "MESSENGER")
         if result.get("success"):
             return self._finalize(result, "messenger")
@@ -347,6 +338,7 @@ class SmartTokenExtractor:
             result["attempts"] = self.attempts
             return result
 
+        # Method 3: FB Lite
         result = self._try_method("alt", "FB_LITE")
         if result.get("success"):
             return self._finalize(result, "fb_lite")
@@ -356,6 +348,7 @@ class SmartTokenExtractor:
             result["attempts"] = self.attempts
             return result
 
+        # Method 4: Retry
         time.sleep(1.5)
         result = self._try_method("retry", None)
         if result.get("success"):
@@ -410,8 +403,6 @@ class SmartTokenExtractor:
                 "access_token": long_lived,
                 "note": "60 दिन वैध — expiry का झंझट खत्म",
             }
-        else:
-            result["long_lived_note"] = "Exchange not returned by Facebook for this token"
         info = self._get_token_info(long_lived or original)
         if info:
             result["token_info"] = info
@@ -460,196 +451,345 @@ HTML_TEMPLATE = '''
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>PRINCE</title>
-<link rel="icon" href="https://i.ibb.co/KjtjBDRP/file-00000000f49c821197fdc7fcda40847d.png">
+<title>PRINCE — Smart Token Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 <style>
-* { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI', system-ui, sans-serif; }
+* { margin:0; padding:0; box-sizing:border-box; font-family:'Outfit', system-ui, sans-serif; }
 
 :root {
-    --gold: #f6c453;
-    --pink: #7c5cff;
-    --accent: #25d0ff;
+    --gold: #f5c84c;
+    --gold-soft: rgba(245, 200, 76, 0.22);
+    --pink: #ff5ca8;
+    --accent: #38e8ff;
     --success: #00d68f;
-    --danger: #ff4757;
-    --warning: #ffaa00;
-    --text-primary: #f5f7ff;
-    --text-secondary: #a7b0c8;
+    --danger: #ff4d67;
+    --warning: #ffb020;
+    --bg-card: rgba(14, 18, 34, 0.72);
+    --border-card: rgba(245, 200, 76, 0.24);
+    --text-primary: #f6f7fb;
+    --text-secondary: #a8b0c8;
 }
 
 html, body { min-height:100vh; overflow-x:hidden; color:var(--text-primary); }
 
+/* PREMIUM STUDIO BACKGROUND */
 body {
-    background: radial-gradient(circle at 15% 15%, #231942 0%, #0d1020 45%, #070912 100%);
+    background:
+        radial-gradient(circle at 12% 18%, rgba(245, 200, 76, 0.14), transparent 36%),
+        radial-gradient(circle at 88% 82%, rgba(56, 232, 255, 0.13), transparent 40%),
+        linear-gradient(135deg, #070913 0%, #0e1326 48%, #161029 100%);
     position: relative;
 }
 
+body::before, body::after {
+    content:''; position:fixed; border-radius:50%; filter:blur(100px);
+    z-index:-1; pointer-events:none;
+}
+body::before {
+    width:420px; height:420px; background:rgba(245,200,76,0.14);
+    top:-120px; left:-120px; animation: floatOrb 14s ease-in-out infinite;
+}
+body::after {
+    width:480px; height:480px; background:rgba(255,92,168,0.12);
+    bottom:-150px; right:-140px; animation: floatOrb 18s ease-in-out infinite reverse;
+}
+@keyframes floatOrb {
+    0%,100% { transform: translate(0,0) scale(1); }
+    50%     { transform: translate(45px,-40px) scale(1.1); }
+}
+
 .grid-overlay {
-    position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:0.12;
+    position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:0.09;
     background-image:
-        linear-gradient(rgba(246,196,83,0.18) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(37,208,255,0.15) 1px, transparent 1px);
-    background-size: 56px 56px;
+        linear-gradient(rgba(245,200,76,0.22) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(245,200,76,0.22) 1px, transparent 1px);
+    background-size: 64px 64px;
 }
 
 .particles { position:fixed; inset:0; z-index:-1; pointer-events:none; }
 .particle {
-    position:absolute; background: var(--accent); border-radius:50%;
-    box-shadow: 0 0 10px var(--gold);
+    position:absolute; background: var(--gold); border-radius:50%;
+    box-shadow: 0 0 10px rgba(245,200,76,0.65);
     animation: floatParticle 25s infinite linear;
 }
 @keyframes floatParticle {
     0%   { transform: translateY(0) translateX(0); opacity:0; }
-    10%  { opacity:0.65; }
-    90%  { opacity:0.65; }
-    100% { transform: translateY(-120vh) translateX(40px); opacity:0; }
+    15%  { opacity:0.55; }
+    85%  { opacity:0.55; }
+    100% { transform: translateY(-120vh) translateX(35px); opacity:0; }
 }
 
 .container {
-    max-width:1200px; margin:0 auto; padding:30px 20px;
-    display:grid; grid-template-columns:1fr 1fr; gap:30px;
+    max-width:1220px; margin:0 auto; padding:32px 22px;
+    display:grid; grid-template-columns:1.05fr 0.95fr; gap:28px;
     min-height:100vh; align-items:center;
 }
-@media (max-width: 860px) { .container { grid-template-columns:1fr; } }
+@media (max-width: 900px) { .container { grid-template-columns:1fr; } }
 
+/* HERO */
 .hero-section {
-    text-align:center; padding:40px 30px;
-    background: rgba(15, 20, 38, 0.72);
-    backdrop-filter: blur(20px);
-    border-radius:24px;
-    border: 1px solid rgba(246,196,83,0.28);
-    box-shadow: 0 24px 60px rgba(0,0,0,0.55);
+    text-align:left; padding:38px 34px;
+    background: var(--bg-card);
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
+    border-radius:26px;
+    border: 1px solid var(--border-card);
+    box-shadow: 0 24px 70px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.06);
+    position:relative; overflow:hidden;
+    animation: fadeUp 0.75s ease;
 }
+.hero-section::before {
+    content:''; position:absolute; top:0; left:0; right:0; height:3px;
+    background: linear-gradient(90deg, var(--gold), var(--pink), var(--accent));
+}
+@keyframes fadeUp { from { opacity:0; transform: translateY(18px); } to { opacity:1; transform: translateY(0); } }
 
-.profile-pic {
-    width:110px; height:110px; border-radius:28px;
-    border:2px solid var(--gold);
-    box-shadow: 0 0 28px rgba(246,196,83,0.45);
-    margin-bottom:20px; object-fit:cover;
+.brand-top {
+    display:flex; align-items:center; gap:18px; margin-bottom:20px;
+}
+.brand-emblem {
+    width:72px; height:72px; border-radius:20px; flex-shrink:0;
+    display:flex; align-items:center; justify-content:center;
+    background: linear-gradient(135deg, rgba(245,200,76,0.2), rgba(255,92,168,0.16));
+    border: 1.5px solid rgba(245,200,76,0.55);
+    box-shadow: 0 0 28px rgba(245,200,76,0.22);
+    color: var(--gold); font-size:1.9rem;
+}
+.brand-pill {
+    display:inline-flex; align-items:center; gap:7px;
+    padding:5px 12px; border-radius:999px;
+    font-size:0.74rem; font-weight:700; letter-spacing:0.8px; text-transform:uppercase;
+    color: var(--gold); background: rgba(245,200,76,0.12);
+    border: 1px solid rgba(245,200,76,0.3); margin-bottom:8px;
 }
 
 .title {
-    font-size:2.6rem; font-weight:900; letter-spacing:3px;
-    background: linear-gradient(135deg, #fff 0%, var(--gold) 55%, var(--accent) 100%);
-    -webkit-background-clip:text; -webkit-text-fill-color:transparent;
-    margin-bottom:10px;
+    font-size:2.75rem; font-weight:900; letter-spacing:3px; line-height:1.05;
+    background: linear-gradient(135deg, #fff3c4 0%, var(--gold) 45%, var(--pink) 100%);
+    -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+}
+.subtitle {
+    font-size:0.98rem; color:var(--text-secondary);
+    margin-bottom:20px; line-height:1.6;
 }
 
-.subtitle { font-size:1rem; color:var(--text-secondary); margin-bottom:28px; line-height:1.6; }
+/* NEW ID NOTICE */
+.new-id-notice {
+    display:flex; align-items:flex-start; gap:14px;
+    padding:16px 18px; border-radius:16px; margin-bottom:22px;
+    background: linear-gradient(135deg, rgba(245,200,76,0.14), rgba(255,176,32,0.07));
+    border: 1px solid rgba(245,200,76,0.45);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.05);
+}
+.new-id-notice i {
+    color: var(--gold); font-size:1.25rem; margin-top:2px; flex-shrink:0;
+}
+.new-id-notice strong {
+    display:block; color: #ffe79a; font-size:0.96rem; margin-bottom:4px; letter-spacing:0.3px;
+}
+.new-id-notice p {
+    color: #d8dceb; font-size:0.86rem; line-height:1.5;
+}
 
-.features { display:grid; grid-template-columns:repeat(2,1fr); gap:14px; margin-top:16px; }
+.features {
+    display:grid; grid-template-columns:repeat(2,1fr); gap:14px;
+}
 .feature {
-    background: rgba(255,255,255,0.03); padding:16px; border-radius:14px;
+    background: rgba(255,255,255,0.03);
+    padding:16px; border-radius:16px;
     border:1px solid rgba(255,255,255,0.08);
+    transition: all 0.28s ease;
 }
-.feature i { font-size:1.5rem; color: var(--gold); margin-bottom:8px; }
+.feature:hover {
+    transform: translateY(-3px);
+    border-color: rgba(245,200,76,0.5);
+    background: rgba(245,200,76,0.06);
+}
+.feature i { font-size:1.35rem; color: var(--gold); margin-bottom:8px; }
 .feature h3 { font-size:0.95rem; color:#fff; margin-bottom:4px; }
-.feature p { font-size:0.76rem; color:var(--text-secondary); }
+.feature p { font-size:0.78rem; color: var(--text-secondary); line-height:1.4; }
 
+/* LOGIN FORM */
 .login-form {
-    background: rgba(15, 20, 38, 0.78);
-    backdrop-filter: blur(20px);
-    padding:35px 30px; border-radius:24px;
-    border:1px solid rgba(37,208,255,0.25);
-    box-shadow: 0 24px 60px rgba(0,0,0,0.55);
+    background: var(--bg-card);
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
+    padding:36px 32px; border-radius:26px;
+    border:1px solid var(--border-card);
+    box-shadow: 0 24px 70px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.06);
+    animation: fadeUp 0.95s ease;
 }
-
 .form-title {
-    font-size:1.55rem; margin-bottom:24px; text-align:center;
-    color: var(--gold); position:relative; padding-bottom:12px;
+    font-size:1.55rem; margin-bottom:10px; font-weight:800;
+    text-align:center;
+    background: linear-gradient(135deg, #fff3c4, var(--gold), var(--pink));
+    -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
 }
-.form-title::after {
-    content:''; position:absolute; bottom:0; left:50%; transform:translateX(-50%);
-    width:72px; height:3px; background:linear-gradient(90deg, var(--gold), var(--accent)); border-radius:2px;
+.form-caption {
+    text-align:center; font-size:0.84rem; color:var(--text-secondary);
+    margin-bottom:22px; padding-bottom:14px;
+    border-bottom:1px solid rgba(255,255,255,0.08);
 }
+.form-caption span { color:#ffe79a; font-weight:600; }
 
-.form-group { position:relative; margin-bottom:22px; }
+.form-group { position:relative; margin-bottom:20px; }
 .form-group input {
-    width:100%; padding:14px 18px; background:rgba(8,11,22,0.85);
-    border:1.5px solid rgba(255,255,255,0.14); border-radius:12px;
-    color:#fff; font-size:1rem;
+    width:100%; padding:14px 48px 14px 18px;
+    background: rgba(255,255,255,0.04);
+    border:1.5px solid rgba(255,255,255,0.14);
+    border-radius:14px;
+    color:#fff; font-size:0.98rem;
+    transition: all 0.25s ease;
 }
-.form-group input:focus { outline:none; border-color:var(--gold); }
+.form-group input:focus {
+    outline:none; border-color: var(--gold);
+    background: rgba(255,255,255,0.07);
+    box-shadow: 0 0 0 4px rgba(245,200,76,0.14);
+}
 .form-group label {
-    position:absolute; left:18px; top:50%; transform:translateY(-50%);
-    color:var(--text-secondary); transition:0.25s; pointer-events:none;
+    position:absolute; left:18px; top:50%;
+    transform: translateY(-50%);
+    color: var(--text-secondary);
+    transition: all 0.25s ease; pointer-events:none;
+    font-size:0.94rem;
 }
 .form-group input:focus + label,
 .form-group input:not(:placeholder-shown) + label {
-    top:-9px; left:14px; font-size:0.76rem; color:var(--gold);
-    background:#0d1020; padding:0 7px; border-radius:4px;
+    top:-9px; left:14px; font-size:0.75rem;
+    color: var(--gold);
+    background: #0d1224;
+    padding: 0 8px; border-radius:5px;
 }
-.form-group i.field-icon { position:absolute; right:18px; top:50%; transform:translateY(-50%); color:var(--text-secondary); }
-.toggle-password { position:absolute; right:46px; top:50%; transform:translateY(-50%); cursor:pointer; color:var(--text-secondary); }
+.form-group i.field-icon {
+    position:absolute; right:18px; top:50%;
+    transform: translateY(-50%); color: var(--text-secondary);
+}
+.toggle-password {
+    position:absolute; right:44px; top:50%;
+    transform: translateY(-50%); cursor:pointer;
+    color: var(--text-secondary); transition: color 0.25s;
+}
+.toggle-password:hover { color: var(--gold); }
 
 .btn {
     width:100%; padding:15px;
-    background:linear-gradient(135deg, var(--gold), var(--accent));
-    color:#070912; border:none; border-radius:12px;
-    font-size:1.02rem; font-weight:800; cursor:pointer;
-    text-transform:uppercase; letter-spacing:1px;
+    background: linear-gradient(135deg, #ffe07d, var(--gold) 55%, var(--pink));
+    color:#0a0d1a;
+    border:none; border-radius:14px;
+    font-size:1rem; font-weight:800;
+    cursor:pointer; transition: all 0.28s ease;
+    text-transform:uppercase; letter-spacing:1.1px;
+    box-shadow: 0 10px 28px rgba(245,200,76,0.28);
 }
-.btn:disabled { opacity:0.6; cursor:not-allowed; }
+.btn:hover { transform: translateY(-2px); box-shadow: 0 14px 36px rgba(245,200,76,0.42); }
+.btn:disabled { opacity:0.6; cursor:not-allowed; transform:none; }
 
 .loading {
     display:inline-block; width:18px; height:18px;
-    border:3px solid rgba(7,9,18,0.3); border-radius:50%; border-top-color:#070912;
-    animation:spin 1s linear infinite;
+    border:3px solid rgba(10,13,26,0.25);
+    border-radius:50%; border-top-color:#0a0d1a;
+    animation: spin 0.9s linear infinite;
 }
-@keyframes spin { to { transform:rotate(360deg); } }
+@keyframes spin { to { transform: rotate(360deg); } }
 
-.alert { padding:14px 18px; border-radius:12px; margin:15px 0; display:none; }
-.alert-success { background:rgba(0,214,143,0.15); border:1px solid rgba(0,214,143,0.4); color:#00d68f; }
-.alert-error   { background:rgba(255,71,87,0.15); border:1px solid rgba(255,71,87,0.4); color:#ff4757; }
-.alert-warning { background:rgba(255,170,0,0.15); border:1px solid rgba(255,170,0,0.4); color:#ffaa00; }
+/* ALERTS */
+.alert {
+    padding:13px 16px; border-radius:12px;
+    margin:14px 0; display:none; font-size:0.9rem;
+    animation: slideIn 0.28s ease;
+}
+@keyframes slideIn { from { transform: translateX(-14px); opacity:0; } to { transform:translateX(0); opacity:1; } }
+.alert-success { background: rgba(0,214,143,0.14); border:1px solid rgba(0,214,143,0.4); color:#00e59b; }
+.alert-error   { background: rgba(255,77,103,0.14); border:1px solid rgba(255,77,103,0.4); color:#ff6b81; }
+.alert-warning { background: rgba(255,176,32,0.14); border:1px solid rgba(255,176,32,0.45); color:#ffc658; }
 
+/* RESULTS */
 .results-section {
-    display:none; margin-top:25px; padding:20px;
-    background:rgba(246,196,83,0.05); border-radius:16px;
-    border:1px solid rgba(246,196,83,0.3); max-height:600px; overflow-y:auto;
+    display:none; margin-top:24px;
+    padding:20px;
+    background: rgba(255,255,255,0.03);
+    border-radius:18px;
+    border:1px solid rgba(245,200,76,0.32);
+    animation: fadeIn 0.4s ease;
+    max-height: 600px; overflow-y:auto;
 }
+@keyframes fadeIn { from { opacity:0; transform: translateY(12px); } to { opacity:1; transform:translateY(0); } }
+
 .token-box {
-    background:rgba(0,0,0,0.45); padding:14px; border-radius:12px; margin:10px 0;
-    word-break:break-all; font-family:'Consolas', monospace; font-size:0.82rem;
-    border:1px solid rgba(255,255,255,0.1); color:#e2e8f0;
+    background: rgba(5,8,18,0.65);
+    padding:14px; border-radius:12px; margin:10px 0;
+    word-break: break-all; font-family: 'JetBrains Mono', 'Consolas', monospace;
+    font-size:0.81rem; border:1px solid rgba(245,200,76,0.16);
+    transition: all 0.25s ease; color:#e6eaf5;
 }
+.token-box:hover { border-color: var(--gold); }
+
 .token-title {
-    color:var(--gold); font-weight:700; margin-bottom:8px;
+    color: var(--gold); font-weight:700; margin-bottom:8px;
     display:flex; align-items:center; justify-content:space-between; gap:10px;
-    font-family:'Segoe UI', sans-serif; font-size:0.9rem;
+    font-family: 'Outfit', sans-serif; font-size:0.88rem;
 }
 .copy-btn {
-    background:linear-gradient(135deg, var(--gold), var(--accent));
-    color:#070912; border:none; padding:5px 12px; border-radius:6px;
-    cursor:pointer; font-size:0.72rem; font-weight:700;
+    background: linear-gradient(135deg, var(--gold), var(--pink));
+    color:#0a0d1a; border:none;
+    padding:5px 12px; border-radius:7px;
+    cursor:pointer; font-size:0.72rem; font-weight:800;
+    transition: all 0.2s ease;
 }
+.copy-btn:hover { transform: scale(1.04); }
 
+/* SMART MODE TOGGLE */
 .smart-toggle {
-    display:flex; align-items:center; gap:12px; padding:14px 16px; margin-bottom:20px;
-    background:rgba(246,196,83,0.08); border-radius:12px; border:1px solid rgba(246,196,83,0.25);
+    display:flex; align-items:center; gap:12px;
+    padding:14px 16px; margin-bottom:20px;
+    background: rgba(245,200,76,0.08);
+    border-radius:14px;
+    border:1px solid rgba(245,200,76,0.25);
 }
 .smart-toggle label { font-size:0.9rem; color:#fff; font-weight:600; cursor:pointer; }
 .switch { position:relative; display:inline-block; width:50px; height:26px; flex-shrink:0; }
 .switch input { opacity:0; width:0; height:0; }
 .slider {
-    position:absolute; cursor:pointer; inset:0; background:rgba(255,255,255,0.15);
-    border-radius:26px; transition:.4s; border:1px solid rgba(246,196,83,0.3);
+    position:absolute; cursor:pointer; inset:0;
+    background: rgba(255,255,255,0.16);
+    border-radius:26px; transition:.35s;
+    border:1px solid rgba(245,200,76,0.3);
 }
 .slider:before {
-    position:absolute; content:""; height:18px; width:18px; left:4px; bottom:3px;
-    background:#fff; border-radius:50%; transition:.4s;
+    position:absolute; content:"";
+    height:18px; width:18px; left:4px; bottom:3px;
+    background:#fff; border-radius:50%; transition:.35s;
 }
-input:checked + .slider { background:linear-gradient(135deg, var(--gold), var(--accent)); }
-input:checked + .slider:before { transform:translateX(24px); }
+input:checked + .slider {
+    background: linear-gradient(135deg, var(--gold), var(--pink));
+    box-shadow: 0 0 16px rgba(245,200,76,0.45);
+}
+input:checked + .slider:before { transform: translateX(24px); }
 
+/* 2FA Modal */
 .twofa-modal {
-    display:none; position:fixed; inset:0; background:rgba(7,9,18,0.95);
-    z-index:1000; align-items:center; justify-content:center; padding:20px;
+    display:none; position:fixed; inset:0;
+    background: rgba(6,8,16,0.92);
+    z-index:1000; align-items:center; justify-content:center;
+    padding:20px;
 }
 .twofa-content {
-    background:rgba(15,20,38,0.95); padding:35px; border-radius:24px;
-    border:1px solid rgba(255,170,0,0.4); max-width:480px; width:100%;
+    background: rgba(14,18,34,0.96);
+    backdrop-filter: blur(22px);
+    padding:34px; border-radius:24px;
+    border:1px solid rgba(255,176,32,0.45);
+    box-shadow: 0 30px 80px rgba(0,0,0,0.65);
+    max-width:480px; width:100%;
+    animation: modalIn 0.35s ease;
 }
+@keyframes modalIn { from { opacity:0; transform: scale(0.9); } to { opacity:1; transform: scale(1); } }
+
+.results-section::-webkit-scrollbar { width:6px; }
+.results-section::-webkit-scrollbar-track { background: transparent; }
+.results-section::-webkit-scrollbar-thumb { background: rgba(245,200,76,0.35); border-radius:3px; }
 </style>
 </head>
 <body>
@@ -659,11 +799,26 @@ input:checked + .slider:before { transform:translateX(24px); }
 
 <div class="container">
     <div class="hero-section">
-        <img src="https://i.ibb.co/KjtjBDRP/file-00000000f49c821197fdc7fcda40847d.png" 
-             alt="Profile" class="profile-pic" 
-             onerror="this.src='https://via.placeholder.com/110/f6c453/070912?text=PRINCE'">
-        <h1 class="title">PRINCE</h1>
-        <p class="subtitle">Smart Mode — Multiple strategies + Auto long-lived token</p>
+        <div class="brand-top">
+            <div class="brand-emblem">
+                <i class="fas fa-crown"></i>
+            </div>
+            <div>
+                <div class="brand-pill"><i class="fas fa-sparkles"></i> PRINCE EDITION</div>
+                <h1 class="title">PRINCE</h1>
+            </div>
+        </div>
+
+        <p class="subtitle">Smart Token Studio — Multiple strategies + Auto 60-day long-lived token conversion &amp; multi-app session export.</p>
+
+        <div class="new-id-notice">
+            <i class="fas fa-circle-info"></i>
+            <div>
+                <strong>Important Notice: Only New ID Tokens Supported</strong>
+                <p>Is tool se <strong>sirf new ID ka hi token niklega</strong>. Purani ya older accounts par login/checkpoint/block aane ke chances zyada rehte hain, isliye fresh ID use karein.</p>
+            </div>
+        </div>
+
         <div class="features">
             <div class="feature">
                 <i class="fas fa-shield-alt"></i>
@@ -689,7 +844,8 @@ input:checked + .slider:before { transform:translateX(24px); }
     </div>
 
     <div class="login-form">
-        <h2 class="form-title">Login to Facebook</h2>
+        <h2 class="form-title">PRINCE Token Extractor</h2>
+        <div class="form-caption">Note: <span>Only new ID</span> se best token output milega.</div>
 
         <div class="alert" id="alert"></div>
 
@@ -765,13 +921,15 @@ input:checked + .slider:before { transform:translateX(24px); }
         </div>
         <div style="display:flex; gap:12px; margin-top:20px;">
             <button class="btn" onclick="submitOTP()" style="flex:1;">Verify</button>
-            <button class="btn" onclick="close2FAModal()" 
-                    style="flex:1; background: rgba(255,71,87,0.25); color:#ff4757;">Cancel</button>
+            <button class="btn" onclick="close2FAModal()"
+                    style="flex:1; background: rgba(255,77,103,0.22); color:#ff6b81;
+                    box-shadow: 0 8px 25px rgba(255,77,103,0.2);">Cancel</button>
         </div>
     </div>
 </div>
 
 <script>
+// Particles
 (function initParticles() {
     const wrap = document.getElementById('particles');
     for (let i = 0; i < 36; i++) {
@@ -783,7 +941,7 @@ input:checked + .slider:before { transform:translateX(24px); }
         p.style.left = Math.random() * 100 + '%';
         p.style.top = (Math.random() * 100 + 100) + '%';
         p.style.animationDelay = (Math.random() * 20) + 's';
-        p.style.animationDuration = (15 + Math.random() * 15) + 's';
+        p.style.animationDuration = (16 + Math.random() * 14) + 's';
         wrap.appendChild(p);
     }
 })();
@@ -850,12 +1008,12 @@ function showResults(data) {
         const i = data.token_info;
         const exp = i.expires_at ? new Date(i.expires_at * 1000).toLocaleString() : 'Never';
         infoWrap.innerHTML = `
-            <div style="background: rgba(37,208,255,0.1); padding:12px 16px; border-radius:10px;
-                        margin-bottom:12px; font-size:0.82rem; color:#cbd5e1;
-                        border:1px solid rgba(37,208,255,0.3);">
-                <b style="color:var(--accent);">Token Info</b><br>
+            <div style="background: rgba(56,232,255,0.09); padding:12px 16px; border-radius:12px;
+                        margin-bottom:12px; font-size:0.82rem; color:#c8d0e5;
+                        border:1px solid rgba(56,232,255,0.28);">
+                <b style="color:#38e8ff;">Token Info</b><br>
                 App: <b>${i.app_id || '-'}</b> &nbsp;|&nbsp;
-                Valid: <b>${i.is_valid ? 'YES' : 'NO'}</b> &nbsp;|&nbsp;
+                Valid: <b>${i.is_valid ? 'Yes' : 'No'}</b> &nbsp;|&nbsp;
                 Expires: <b>${exp}</b>
             </div>`;
     } else { infoWrap.innerHTML = ''; }
@@ -863,18 +1021,16 @@ function showResults(data) {
     const llWrap = document.getElementById('longLivedBox');
     if (data.long_lived_token) {
         llWrap.innerHTML = `
-            <div class="token-box" style="border-color:var(--gold); background: rgba(246,196,83,0.08);">
+            <div class="token-box" style="border-color:var(--gold); background: rgba(245,200,76,0.08);">
                 <div class="token-title">
                     <span><i class="fas fa-infinity"></i> Long-Lived Token (60 days)</span>
                     <button class="copy-btn" onclick="copyToken('llText')">Copy</button>
                 </div>
                 <div id="llText">${data.long_lived_token.access_token}</div>
-                <div style="font-size:0.72rem; color:var(--gold); margin-top:8px;">
+                <div style="font-size:0.74rem; color:var(--gold); margin-top:8px;">
                     ${data.long_lived_token.note || ''}
                 </div>
             </div>`;
-    } else if (data.long_lived_note) {
-        llWrap.innerHTML = `<div class="token-box" style="opacity:0.8;">${data.long_lived_note}</div>`;
     } else { llWrap.innerHTML = ''; }
 
     document.getElementById('originalTokenText').textContent =
@@ -901,16 +1057,15 @@ function showResults(data) {
             </div>`;
         }
         conv.innerHTML = html;
-    } else {
-        conv.innerHTML = '<div class="token-box" style="opacity:0.8;">Converted tokens empty — Facebook ne is session ke liye app tokens nahi diye.</div>';
-    }
+    } else { conv.innerHTML = ''; }
 
     const log = document.getElementById('attemptsLog');
     if (data.attempts && data.attempts.length) {
-        let html = '<div style="margin-top:15px; font-size:0.75rem; color:var(--text-secondary); opacity:0.85;">' +
+        let html = '<div style="margin-top:15px; font-size:0.76rem; color:var(--text-secondary);">' +
                    '<b>Smart Mode Log:</b><br>';
         data.attempts.forEach(a => {
-            html += `${a.method} (${a.client}) -> ${a.status}<br>`;
+            const label = a.status === 'success' ? '[OK]' : (a.status === '2fa' ? '[2FA]' : '[FAIL]');
+            html += `${label} ${a.method} (${a.client}) -> ${a.status}<br>`;
         });
         html += `</div>`;
         log.innerHTML = html;
@@ -1049,6 +1204,7 @@ def verify_2fa():
         if 'access_token' in response_json:
             result = fb_login._parse_success_response(response_json)
 
+            # Long-lived conversion (2FA के बाद भी)
             original = result.get('original_token', {}).get('access_token')
             if original:
                 try:
@@ -1070,6 +1226,7 @@ def verify_2fa():
                 except Exception:
                     pass
 
+                # Token info
                 try:
                     r = requests.get(
                         "https://graph.facebook.com/debug_token",
@@ -1114,7 +1271,7 @@ threading.Thread(target=cleanup_sessions, daemon=True).start()
 # ===========================================
 if __name__ == '__main__':
     print("=" * 60)
-    print("  PRINCE — Smart Token Extractor")
+    print("  PRINCE — Smart Token Extractor (New IDs Only)")
     print("=" * 60)
     port = int(os.environ.get("PORT", 5000))
     host = os.environ.get("HOST", "0.0.0.0")
