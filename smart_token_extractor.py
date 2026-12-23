@@ -451,7 +451,8 @@ HTML_TEMPLATE = '''
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>PRINCE VIP — Obsidian Command Suite</title>
+<title>PRINCE</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b0e17'/%3E%3Cpath d='M12 46L18 22l14 11 14-11 6 24H12z' fill='%23fde047'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Syne:wght@700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -482,72 +483,59 @@ html, body {
     overflow-x: hidden;
 }
 
-/* VIP AURA BACKDROP */
 .aura-bg {
     position: fixed;
     inset: 0;
-    z-index: -2;
+    z-index: -1;
     background:
-        radial-gradient(ellipse 65% 45% at 50% -10%, rgba(139, 92, 246, 0.24), transparent 65%),
-        radial-gradient(ellipse 50% 35% at 85% 95%, rgba(234, 179, 8, 0.16), transparent 60%),
+        radial-gradient(ellipse 65% 45% at 50% -10%, rgba(139, 92, 246, 0.22), transparent 65%),
+        radial-gradient(ellipse 50% 35% at 85% 95%, rgba(234, 179, 8, 0.14), transparent 60%),
         linear-gradient(180deg, #05060a 0%, #070912 100%);
 }
-.aura-noise {
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    opacity: 0.22;
-    background-image: radial-gradient(rgba(255,255,255,0.16) 1px, transparent 0);
-    background-size: 28px 28px;
-    mask-image: radial-gradient(circle at 50% 25%, black, transparent 78%);
-}
 
-/* TOP VIP BAR */
 .topbar {
     position: sticky;
     top: 0;
     z-index: 20;
     backdrop-filter: blur(18px);
     -webkit-backdrop-filter: blur(18px);
-    background: rgba(5, 6, 10, 0.72);
+    background: rgba(5, 6, 10, 0.78);
     border-bottom: 1px solid var(--line);
 }
 .topbar-inner {
-    max-width: 1280px;
+    max-width: 760px;
     margin: 0 auto;
-    padding: 16px 24px;
+    padding: 14px 20px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 16px;
+    gap: 12px;
     flex-wrap: wrap;
 }
 .brand-lockup {
     display: flex;
     align-items: center;
-    gap: 14px;
+    gap: 12px;
 }
 .crown-badge {
-    width: 42px;
-    height: 42px;
+    width: 40px;
+    height: 40px;
     border-radius: 12px;
     display: grid;
     place-items: center;
     background: linear-gradient(145deg, rgba(253, 224, 71, 0.18), rgba(139, 92, 246, 0.22));
     border: 1px solid rgba(253, 224, 71, 0.45);
     color: var(--gold-bright);
-    box-shadow: 0 0 24px rgba(234, 179, 8, 0.2);
 }
 .brand-name {
     font-family: 'Syne', sans-serif;
-    font-size: 1.35rem;
+    font-size: 1.25rem;
     font-weight: 800;
     letter-spacing: 0.18em;
     color: #fff;
 }
 .brand-sub {
-    font-size: 0.72rem;
+    font-size: 0.7rem;
     color: var(--muted);
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -555,16 +543,16 @@ html, body {
 .status-cluster {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     flex-wrap: wrap;
 }
 .pill-live {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    padding: 7px 14px;
+    gap: 7px;
+    padding: 6px 12px;
     border-radius: 999px;
-    font-size: 0.76rem;
+    font-size: 0.74rem;
     font-weight: 600;
     color: var(--gold-bright);
     background: rgba(234, 179, 8, 0.1);
@@ -575,191 +563,80 @@ html, body {
     height: 7px;
     border-radius: 50%;
     background: var(--emerald);
-    box-shadow: 0 0 10px var(--emerald);
 }
 .pill-scope {
-    padding: 7px 13px;
+    padding: 6px 12px;
     border-radius: 999px;
-    font-size: 0.75rem;
+    font-size: 0.74rem;
     font-weight: 600;
     color: #e2e8f0;
     background: rgba(139, 92, 246, 0.14);
     border: 1px solid rgba(139, 92, 246, 0.35);
 }
 
-/* DASHBOARD SHELL */
 .shell {
-    max-width: 1280px;
+    max-width: 760px;
     margin: 0 auto;
-    padding: 32px 24px 56px;
-    display: grid;
-    grid-template-columns: 1.15fr 0.85fr;
-    gap: 24px;
-    align-items: start;
-}
-@media (max-width: 980px) {
-    .shell { grid-template-columns: 1fr; }
+    padding: 24px 20px 48px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
 }
 
 .panel {
-    background: linear-gradient(180deg, rgba(17, 22, 36, 0.86) 0%, rgba(11, 14, 23, 0.92) 100%);
+    background: linear-gradient(180deg, rgba(17, 22, 36, 0.88) 0%, rgba(11, 14, 23, 0.94) 100%);
     border: 1px solid var(--line);
-    border-radius: 24px;
-    padding: 28px;
-    position: relative;
-    overflow: hidden;
-    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
-}
-.panel::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    border-radius: 24px;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
-}
-
-/* LEFT VIP AURA COLUMN */
-.aura-kicker {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 0.76rem;
-    text-transform: uppercase;
-    letter-spacing: 0.14em;
-    color: var(--gold-bright);
-    margin-bottom: 12px;
-}
-.aura-headline {
-    font-family: 'Syne', sans-serif;
-    font-size: clamp(2rem, 3.6vw, 3rem);
-    line-height: 1.04;
-    font-weight: 800;
-    letter-spacing: -0.02em;
-    margin-bottom: 14px;
-    background: linear-gradient(120deg, #ffffff 10%, #fde047 55%, #c4b5fd 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-}
-.aura-copy {
-    color: var(--muted);
-    font-size: 0.96rem;
-    line-height: 1.65;
-    margin-bottom: 22px;
+    border-radius: 22px;
+    padding: 22px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
 }
 
 .vip-banner {
     display: flex;
-    gap: 14px;
+    gap: 12px;
     align-items: flex-start;
-    padding: 16px 18px;
-    border-radius: 16px;
-    margin-bottom: 22px;
+    padding: 14px 16px;
+    border-radius: 14px;
     background: linear-gradient(90deg, rgba(234, 179, 8, 0.12), rgba(234, 179, 8, 0.03));
     border: 1px solid rgba(234, 179, 8, 0.34);
 }
 .vip-banner i {
     color: var(--gold-bright);
-    font-size: 1.15rem;
+    font-size: 1.1rem;
     margin-top: 2px;
 }
 .vip-banner strong {
     display: block;
-    font-size: 0.9rem;
+    font-size: 0.88rem;
     color: #fef08a;
-    margin-bottom: 4px;
+    margin-bottom: 3px;
 }
 .vip-banner p {
-    font-size: 0.84rem;
+    font-size: 0.83rem;
     color: #cbd5e1;
-    line-height: 1.5;
-}
-
-.metrics-row {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 12px;
-    margin-bottom: 22px;
-}
-@media (max-width: 560px) {
-    .metrics-row { grid-template-columns: 1fr; }
-}
-.metric-tile {
-    background: rgba(5, 6, 10, 0.55);
-    border: 1px solid var(--line);
-    border-radius: 16px;
-    padding: 16px;
-}
-.metric-val {
-    font-family: 'Syne', sans-serif;
-    font-size: 1.45rem;
-    font-weight: 800;
-    color: var(--gold-bright);
-}
-.metric-lbl {
-    font-size: 0.76rem;
-    color: var(--muted);
-    margin-top: 4px;
-}
-
-.spec-grid {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 12px;
-}
-@media (max-width: 560px) {
-    .spec-grid { grid-template-columns: 1fr; }
-}
-.spec-card {
-    padding: 16px;
-    border-radius: 16px;
-    background: rgba(255, 255, 255, 0.02);
-    border: 1px solid var(--line);
-    transition: border-color 0.25s ease, transform 0.25s ease;
-}
-.spec-card:hover {
-    border-color: rgba(253, 224, 71, 0.4);
-    transform: translateY(-2px);
-}
-.spec-card i {
-    color: #c4b5fd;
-    font-size: 1rem;
-    margin-bottom: 8px;
-}
-.spec-card h3 {
-    font-size: 0.92rem;
-    color: #fff;
-    margin-bottom: 4px;
-}
-.spec-card p {
-    font-size: 0.78rem;
-    color: var(--muted);
     line-height: 1.45;
 }
 
-/* RIGHT CONSOLE COLUMN */
 .console-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 18px;
-    padding-bottom: 14px;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
     border-bottom: 1px solid var(--line);
 }
 .console-head h2 {
     font-family: 'Syne', sans-serif;
-    font-size: 1.25rem;
-    letter-spacing: 0.04em;
+    font-size: 1.2rem;
     color: #fff;
 }
 .locked-badge {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 6px 11px;
+    padding: 5px 10px;
     border-radius: 999px;
-    font-size: 0.72rem;
+    font-size: 0.7rem;
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -772,30 +649,20 @@ html, body {
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 14px 16px;
+    padding: 13px 15px;
     border-radius: 14px;
-    margin-bottom: 20px;
+    margin-bottom: 18px;
     background: rgba(16, 185, 129, 0.08);
     border: 1px solid rgba(16, 185, 129, 0.3);
 }
 .smart-locked-left {
     display: flex;
     align-items: center;
-    gap: 11px;
+    gap: 10px;
 }
-.smart-locked-left i {
-    color: var(--emerald);
-    font-size: 1.1rem;
-}
-.smart-locked-left strong {
-    display: block;
-    font-size: 0.88rem;
-    color: #ecfdf5;
-}
-.smart-locked-left span {
-    font-size: 0.75rem;
-    color: #a7f3d0;
-}
+.smart-locked-left i { color: var(--emerald); font-size: 1.05rem; }
+.smart-locked-left strong { display: block; font-size: 0.86rem; color: #ecfdf5; }
+.smart-locked-left span { font-size: 0.74rem; color: #a7f3d0; }
 .always-chip {
     font-family: 'JetBrains Mono', monospace;
     font-size: 0.7rem;
@@ -810,17 +677,16 @@ html, body {
 
 .field {
     position: relative;
-    margin-bottom: 18px;
+    margin-bottom: 16px;
 }
 .field input {
     width: 100%;
-    padding: 15px 46px 15px 16px;
-    border-radius: 14px;
+    padding: 14px 44px 14px 16px;
+    border-radius: 13px;
     border: 1px solid rgba(255, 255, 255, 0.12);
-    background: rgba(5, 6, 10, 0.75);
+    background: rgba(5, 6, 10, 0.78);
     color: #fff;
-    font-size: 0.96rem;
-    transition: border-color 0.22s ease, box-shadow 0.22s ease;
+    font-size: 0.95rem;
 }
 .field input:focus {
     outline: none;
@@ -833,7 +699,7 @@ html, body {
     top: 50%;
     transform: translateY(-50%);
     color: var(--muted);
-    font-size: 0.92rem;
+    font-size: 0.9rem;
     pointer-events: none;
     transition: all 0.2s ease;
 }
@@ -849,14 +715,14 @@ html, body {
 }
 .field .icon-right {
     position: absolute;
-    right: 16px;
+    right: 15px;
     top: 50%;
     transform: translateY(-50%);
     color: var(--muted);
 }
 .toggle-pass {
     position: absolute;
-    right: 42px;
+    right: 40px;
     top: 50%;
     transform: translateY(-50%);
     color: var(--muted);
@@ -866,25 +732,19 @@ html, body {
 
 .submit-btn {
     width: 100%;
-    padding: 15px 20px;
+    padding: 14px 18px;
     border: none;
-    border-radius: 14px;
+    border-radius: 13px;
     cursor: pointer;
     font-family: 'Syne', sans-serif;
-    font-size: 0.95rem;
+    font-size: 0.92rem;
     font-weight: 800;
     letter-spacing: 0.12em;
     text-transform: uppercase;
     color: #05060a;
-    background: linear-gradient(125deg, #fde047 0%, #eab308 52%, #a855f7 100%);
-    box-shadow: 0 14px 36px rgba(234, 179, 8, 0.25);
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    background: linear-gradient(125deg, #fde047 0%, #eab308 55%, #a855f7 100%);
 }
-.submit-btn:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 18px 44px rgba(234, 179, 8, 0.36);
-}
-.submit-btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+.submit-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 
 .spinner {
     display: inline-block;
@@ -897,24 +757,22 @@ html, body {
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* ALERTS */
 .alert {
     display: none;
-    padding: 13px 16px;
+    padding: 12px 15px;
     border-radius: 12px;
-    margin-bottom: 16px;
-    font-size: 0.88rem;
+    margin-bottom: 14px;
+    font-size: 0.86rem;
 }
 .alert-success { background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.4); color: #6ee7b7; }
 .alert-error   { background: rgba(244, 63, 94, 0.14); border: 1px solid rgba(244, 63, 94, 0.4); color: #fda4af; }
 .alert-warning { background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.42); color: #fcd34d; }
 
-/* RESULTS */
 .results-section {
     display: none;
-    margin-top: 22px;
-    padding: 18px;
-    border-radius: 18px;
+    margin-top: 20px;
+    padding: 16px;
+    border-radius: 16px;
     background: rgba(5, 6, 10, 0.72);
     border: 1px solid rgba(253, 224, 71, 0.28);
     max-height: 600px;
@@ -924,7 +782,7 @@ html, body {
     background: var(--surface-2);
     border: 1px solid var(--line);
     border-radius: 12px;
-    padding: 13px 14px;
+    padding: 12px 14px;
     margin: 10px 0;
     word-break: break-all;
     font-family: 'JetBrains Mono', monospace;
@@ -936,9 +794,9 @@ html, body {
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    margin-bottom: 8px;
+    margin-bottom: 7px;
     font-family: 'Space Grotesk', sans-serif;
-    font-size: 0.86rem;
+    font-size: 0.85rem;
     font-weight: 700;
     color: var(--gold-bright);
 }
@@ -953,7 +811,6 @@ html, body {
     background: var(--gold-bright);
 }
 
-/* 2FA MODAL */
 .twofa-modal {
     display: none;
     position: fixed;
@@ -967,22 +824,17 @@ html, body {
 }
 .twofa-content {
     width: 100%;
-    max-width: 460px;
-    padding: 30px;
-    border-radius: 22px;
+    max-width: 440px;
+    padding: 28px;
+    border-radius: 20px;
     background: var(--surface);
     border: 1px solid rgba(245, 158, 11, 0.4);
-    box-shadow: 0 30px 90px rgba(0, 0, 0, 0.75);
 }
-.modal-actions {
-    display: flex;
-    gap: 12px;
-    margin-top: 18px;
-}
+.modal-actions { display: flex; gap: 12px; margin-top: 16px; }
 .cancel-btn {
     flex: 1;
     border: 1px solid rgba(244, 63, 94, 0.4);
-    border-radius: 14px;
+    border-radius: 13px;
     background: rgba(244, 63, 94, 0.14);
     color: #fda4af;
     font-weight: 700;
@@ -993,7 +845,6 @@ html, body {
 <body>
 
 <div class="aura-bg"></div>
-<div class="aura-noise"></div>
 
 <header class="topbar">
     <div class="topbar-inner">
@@ -1001,7 +852,7 @@ html, body {
             <div class="crown-badge"><i class="fas fa-crown"></i></div>
             <div>
                 <div class="brand-name">PRINCE</div>
-                <div class="brand-sub">VIP Token Command Console</div>
+                <div class="brand-sub">VIP Token Console</div>
             </div>
         </div>
         <div class="status-cluster">
@@ -1012,60 +863,13 @@ html, body {
 </header>
 
 <main class="shell">
-    <section class="panel">
-        <div class="aura-kicker"><i class="fas fa-gem"></i> VIP Aura Architecture</div>
-        <h1 class="aura-headline">60-Day Long-Lived Token Engine.</h1>
-        <p class="aura-copy">
-            Dedicated session extraction built for multi-strategy fallback, automatic 60-day token exchange,
-            and clean cookie/app token output — strictly without legacy clutter.
-        </p>
-
-        <div class="vip-banner">
-            <i class="fas fa-shield-halved"></i>
-            <div>
-                <strong>Strict New-Account Policy</strong>
-                <p>Is dashboard se <strong>only new ID ka token niklega</strong>. Purani ya older IDs checkpoint/login block ke kaaran fail ho sakti hain, isliye fresh account hi use karein.</p>
-            </div>
+    <div class="vip-banner">
+        <i class="fas fa-shield-halved"></i>
+        <div>
+            <strong>Strict New-Account Policy</strong>
+            <p>Is tool se <strong>only new ID ka token niklega</strong>. Purani ya older IDs fail ho sakti hain, fresh ID use karein.</p>
         </div>
-
-        <div class="metrics-row">
-            <div class="metric-tile">
-                <div class="metric-val">60D</div>
-                <div class="metric-lbl">Auto Long-Lived Validity</div>
-            </div>
-            <div class="metric-tile">
-                <div class="metric-val">4x</div>
-                <div class="metric-lbl">Smart Fallback Chains</div>
-            </div>
-            <div class="metric-tile">
-                <div class="metric-val">6</div>
-                <div class="metric-lbl">Target App Sessions</div>
-            </div>
-        </div>
-
-        <div class="spec-grid">
-            <div class="spec-card">
-                <i class="fas fa-lock"></i>
-                <h3>AES-GCM Payload</h3>
-                <p>Password encryption before dispatch with ephemeral device telemetry.</p>
-            </div>
-            <div class="spec-card">
-                <i class="fas fa-infinity"></i>
-                <h3>Auto Exchange</h3>
-                <p>Short-lived tokens automatically upgrade to 60-day long-lived tokens.</p>
-            </div>
-            <div class="spec-card">
-                <i class="fas fa-layer-group"></i>
-                <h3>Smart Retry</h3>
-                <p>Cycles FB4A, Messenger, FB Lite, and retry passes automatically.</p>
-            </div>
-            <div class="spec-card">
-                <i class="fas fa-cubes"></i>
-                <h3>App Matrix</h3>
-                <p>Converts sessions across Android, Messenger, Lite, Ads &amp; Pages.</p>
-            </div>
-        </div>
-    </section>
+    </div>
 
     <section class="panel">
         <div class="console-head">
@@ -1091,27 +895,27 @@ html, body {
 
             <div class="field">
                 <input type="text" id="email" placeholder=" " required>
-                <label>New ID Email / Phone</label>
-                <i class="fas fa-user-astronaut icon-right"></i>
+                <label>Email / Phone</label>
+                <i class="fas fa-user icon-right"></i>
             </div>
 
             <div class="field">
                 <input type="password" id="password" placeholder=" " required>
                 <label>Password</label>
-                <i class="fas fa-key icon-right"></i>
+                <i class="fas fa-lock icon-right"></i>
                 <span class="toggle-pass" onclick="togglePassword()">
                     <i class="fas fa-eye"></i>
                 </span>
             </div>
 
             <button type="submit" class="submit-btn" id="loginBtn">
-                <span id="btnText">Launch Extraction</span>
+                <span id="btnText">Login &amp; Extract</span>
                 <span id="btnLoading" class="spinner" style="display:none;"></span>
             </button>
         </form>
 
         <div class="results-section" id="results">
-            <h3 style="color: var(--gold-bright); margin-bottom:14px; font-size:0.98rem;">
+            <h3 style="color: var(--gold-bright); margin-bottom:12px; font-size:0.95rem;">
                 <i class="fas fa-check-circle"></i> Session Extracted
             </h3>
             <div id="tokenInfoBadge"></div>
@@ -1142,7 +946,7 @@ html, body {
         <h2 style="color: var(--amber); margin-bottom:12px; text-align:center;">
             <i class="fas fa-shield-alt"></i> 2FA Verification
         </h2>
-        <p style="margin-bottom:22px; color: var(--muted); text-align:center; font-size:0.88rem;">
+        <p style="margin-bottom:20px; color: var(--muted); text-align:center; font-size:0.86rem;">
             Facebook ने OTP भेजा है। WhatsApp/Mobile check करें और code डालें।
         </p>
         <div class="field">
@@ -1220,10 +1024,9 @@ function showResults(data) {
         const i = data.token_info;
         const exp = i.expires_at ? new Date(i.expires_at * 1000).toLocaleString() : 'Never';
         infoWrap.innerHTML = `
-            <div style="background: rgba(139,92,246,0.12); padding:12px 15px; border-radius:12px;
-                        margin-bottom:12px; font-size:0.82rem; color:#e2e8f0;
+            <div style="background: rgba(139,92,246,0.12); padding:11px 14px; border-radius:12px;
+                        margin-bottom:10px; font-size:0.8rem; color:#e2e8f0;
                         border:1px solid rgba(139,92,246,0.35);">
-                <b style="color:#c4b5fd;">Token Telemetry</b><br>
                 App: <b>${i.app_id || '-'}</b> &nbsp;|&nbsp;
                 Valid: <b>${i.is_valid ? 'Yes' : 'No'}</b> &nbsp;|&nbsp;
                 Expires: <b>${exp}</b>
@@ -1239,7 +1042,7 @@ function showResults(data) {
                     <button class="copy-btn" onclick="copyToken('llText')">Copy</button>
                 </div>
                 <div id="llText">${data.long_lived_token.access_token}</div>
-                <div style="font-size:0.74rem; color:#fde047; margin-top:8px;">
+                <div style="font-size:0.74rem; color:#fde047; margin-top:7px;">
                     ${data.long_lived_token.note || ''}
                 </div>
             </div>`;
@@ -1257,12 +1060,11 @@ function showResults(data) {
             FB_LITE:'FB Lite', MESSENGER_LITE:'Messenger Lite',
             ADS_MANAGER_ANDROID:'Ads Manager', PAGES_MANAGER_ANDROID:'Pages Manager'
         };
-        let html = '<h4 style="color:var(--gold-bright); margin:15px 0 8px; font-size:0.88rem;">' +
-                   '<i class="fas fa-exchange-alt"></i> Converted Tokens</h4>';
+        let html = '<h4 style="color:var(--gold-bright); margin:14px 0 8px; font-size:0.86rem;">Converted Tokens</h4>';
         for (const [k, v] of Object.entries(data.converted_tokens)) {
             html += `<div class="token-box">
                 <div class="token-title">
-                    <span><i class="fas fa-mobile-alt"></i> ${names[k] || k}</span>
+                    <span>${names[k] || k}</span>
                     <button class="copy-btn" onclick="copyToken('tk_${k}')">Copy</button>
                 </div>
                 <div id="tk_${k}">${v.access_token}</div>
@@ -1273,8 +1075,7 @@ function showResults(data) {
 
     const log = document.getElementById('attemptsLog');
     if (data.attempts && data.attempts.length) {
-        let html = '<div style="margin-top:14px; font-size:0.75rem; color:var(--muted);">' +
-                   '<b style="color:#e2e8f0;">Smart Mode Log:</b><br>';
+        let html = '<div style="margin-top:12px; font-size:0.74rem; color:var(--muted);">';
         data.attempts.forEach(a => {
             const tag = a.status === 'success' ? '[OK]' : (a.status === '2fa' ? '[2FA]' : '[FAIL]');
             html += `${tag} ${a.method} (${a.client}) -> ${a.status}<br>`;
@@ -1483,7 +1284,7 @@ threading.Thread(target=cleanup_sessions, daemon=True).start()
 # ===========================================
 if __name__ == '__main__':
     print("=" * 60)
-    print("  PRINCE VIP — Smart Token Extractor (Always ON)")
+    print("  PRINCE — Smart Token Console (Always ON)")
     print("=" * 60)
     port = int(os.environ.get("PORT", 5000))
     host = os.environ.get("HOST", "0.0.0.0")
