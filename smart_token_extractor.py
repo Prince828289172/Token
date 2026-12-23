@@ -451,437 +451,668 @@ HTML_TEMPLATE = '''
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>PRINCE — Smart Token Studio</title>
+<title>PRINCE VIP — Obsidian Command Suite</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Syne:wght@700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 <style>
-* { margin:0; padding:0; box-sizing:border-box; font-family:'Outfit', system-ui, sans-serif; }
+* { margin:0; padding:0; box-sizing:border-box; }
 
 :root {
-    --gold: #f5c84c;
-    --gold-soft: rgba(245, 200, 76, 0.22);
-    --pink: #ff5ca8;
-    --accent: #38e8ff;
-    --success: #00d68f;
-    --danger: #ff4d67;
-    --warning: #ffb020;
-    --bg-card: rgba(14, 18, 34, 0.72);
-    --border-card: rgba(245, 200, 76, 0.24);
-    --text-primary: #f6f7fb;
-    --text-secondary: #a8b0c8;
+    --obsidian: #05060a;
+    --surface: #0b0e17;
+    --surface-2: #111624;
+    --line: rgba(255, 255, 255, 0.08);
+    --gold: #eab308;
+    --gold-bright: #fde047;
+    --violet: #8b5cf6;
+    --emerald: #10b981;
+    --rose: #f43f5e;
+    --amber: #f59e0b;
+    --text: #f8fafc;
+    --muted: #94a3b8;
 }
 
-html, body { min-height:100vh; overflow-x:hidden; color:var(--text-primary); }
+html, body {
+    min-height: 100vh;
+    background: var(--obsidian);
+    color: var(--text);
+    font-family: 'Space Grotesk', system-ui, sans-serif;
+    overflow-x: hidden;
+}
 
-/* PREMIUM STUDIO BACKGROUND */
-body {
+/* VIP AURA BACKDROP */
+.aura-bg {
+    position: fixed;
+    inset: 0;
+    z-index: -2;
     background:
-        radial-gradient(circle at 12% 18%, rgba(245, 200, 76, 0.14), transparent 36%),
-        radial-gradient(circle at 88% 82%, rgba(56, 232, 255, 0.13), transparent 40%),
-        linear-gradient(135deg, #070913 0%, #0e1326 48%, #161029 100%);
+        radial-gradient(ellipse 65% 45% at 50% -10%, rgba(139, 92, 246, 0.24), transparent 65%),
+        radial-gradient(ellipse 50% 35% at 85% 95%, rgba(234, 179, 8, 0.16), transparent 60%),
+        linear-gradient(180deg, #05060a 0%, #070912 100%);
+}
+.aura-noise {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: 0.22;
+    background-image: radial-gradient(rgba(255,255,255,0.16) 1px, transparent 0);
+    background-size: 28px 28px;
+    mask-image: radial-gradient(circle at 50% 25%, black, transparent 78%);
+}
+
+/* TOP VIP BAR */
+.topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    background: rgba(5, 6, 10, 0.72);
+    border-bottom: 1px solid var(--line);
+}
+.topbar-inner {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 16px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+.brand-lockup {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+.crown-badge {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    background: linear-gradient(145deg, rgba(253, 224, 71, 0.18), rgba(139, 92, 246, 0.22));
+    border: 1px solid rgba(253, 224, 71, 0.45);
+    color: var(--gold-bright);
+    box-shadow: 0 0 24px rgba(234, 179, 8, 0.2);
+}
+.brand-name {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.35rem;
+    font-weight: 800;
+    letter-spacing: 0.18em;
+    color: #fff;
+}
+.brand-sub {
+    font-size: 0.72rem;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+.status-cluster {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.pill-live {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--gold-bright);
+    background: rgba(234, 179, 8, 0.1);
+    border: 1px solid rgba(234, 179, 8, 0.35);
+}
+.pill-live .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--emerald);
+    box-shadow: 0 0 10px var(--emerald);
+}
+.pill-scope {
+    padding: 7px 13px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #e2e8f0;
+    background: rgba(139, 92, 246, 0.14);
+    border: 1px solid rgba(139, 92, 246, 0.35);
+}
+
+/* DASHBOARD SHELL */
+.shell {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 32px 24px 56px;
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 24px;
+    align-items: start;
+}
+@media (max-width: 980px) {
+    .shell { grid-template-columns: 1fr; }
+}
+
+.panel {
+    background: linear-gradient(180deg, rgba(17, 22, 36, 0.86) 0%, rgba(11, 14, 23, 0.92) 100%);
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    padding: 28px;
     position: relative;
+    overflow: hidden;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
+}
+.panel::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: 24px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
-body::before, body::after {
-    content:''; position:fixed; border-radius:50%; filter:blur(100px);
-    z-index:-1; pointer-events:none;
+/* LEFT VIP AURA COLUMN */
+.aura-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.76rem;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: var(--gold-bright);
+    margin-bottom: 12px;
 }
-body::before {
-    width:420px; height:420px; background:rgba(245,200,76,0.14);
-    top:-120px; left:-120px; animation: floatOrb 14s ease-in-out infinite;
+.aura-headline {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(2rem, 3.6vw, 3rem);
+    line-height: 1.04;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    margin-bottom: 14px;
+    background: linear-gradient(120deg, #ffffff 10%, #fde047 55%, #c4b5fd 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
 }
-body::after {
-    width:480px; height:480px; background:rgba(255,92,168,0.12);
-    bottom:-150px; right:-140px; animation: floatOrb 18s ease-in-out infinite reverse;
-}
-@keyframes floatOrb {
-    0%,100% { transform: translate(0,0) scale(1); }
-    50%     { transform: translate(45px,-40px) scale(1.1); }
-}
-
-.grid-overlay {
-    position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:0.09;
-    background-image:
-        linear-gradient(rgba(245,200,76,0.22) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(245,200,76,0.22) 1px, transparent 1px);
-    background-size: 64px 64px;
-}
-
-.particles { position:fixed; inset:0; z-index:-1; pointer-events:none; }
-.particle {
-    position:absolute; background: var(--gold); border-radius:50%;
-    box-shadow: 0 0 10px rgba(245,200,76,0.65);
-    animation: floatParticle 25s infinite linear;
-}
-@keyframes floatParticle {
-    0%   { transform: translateY(0) translateX(0); opacity:0; }
-    15%  { opacity:0.55; }
-    85%  { opacity:0.55; }
-    100% { transform: translateY(-120vh) translateX(35px); opacity:0; }
+.aura-copy {
+    color: var(--muted);
+    font-size: 0.96rem;
+    line-height: 1.65;
+    margin-bottom: 22px;
 }
 
-.container {
-    max-width:1220px; margin:0 auto; padding:32px 22px;
-    display:grid; grid-template-columns:1.05fr 0.95fr; gap:28px;
-    min-height:100vh; align-items:center;
+.vip-banner {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    padding: 16px 18px;
+    border-radius: 16px;
+    margin-bottom: 22px;
+    background: linear-gradient(90deg, rgba(234, 179, 8, 0.12), rgba(234, 179, 8, 0.03));
+    border: 1px solid rgba(234, 179, 8, 0.34);
 }
-@media (max-width: 900px) { .container { grid-template-columns:1fr; } }
-
-/* HERO */
-.hero-section {
-    text-align:left; padding:38px 34px;
-    background: var(--bg-card);
-    backdrop-filter: blur(22px);
-    -webkit-backdrop-filter: blur(22px);
-    border-radius:26px;
-    border: 1px solid var(--border-card);
-    box-shadow: 0 24px 70px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.06);
-    position:relative; overflow:hidden;
-    animation: fadeUp 0.75s ease;
+.vip-banner i {
+    color: var(--gold-bright);
+    font-size: 1.15rem;
+    margin-top: 2px;
 }
-.hero-section::before {
-    content:''; position:absolute; top:0; left:0; right:0; height:3px;
-    background: linear-gradient(90deg, var(--gold), var(--pink), var(--accent));
+.vip-banner strong {
+    display: block;
+    font-size: 0.9rem;
+    color: #fef08a;
+    margin-bottom: 4px;
 }
-@keyframes fadeUp { from { opacity:0; transform: translateY(18px); } to { opacity:1; transform: translateY(0); } }
-
-.brand-top {
-    display:flex; align-items:center; gap:18px; margin-bottom:20px;
-}
-.brand-emblem {
-    width:72px; height:72px; border-radius:20px; flex-shrink:0;
-    display:flex; align-items:center; justify-content:center;
-    background: linear-gradient(135deg, rgba(245,200,76,0.2), rgba(255,92,168,0.16));
-    border: 1.5px solid rgba(245,200,76,0.55);
-    box-shadow: 0 0 28px rgba(245,200,76,0.22);
-    color: var(--gold); font-size:1.9rem;
-}
-.brand-pill {
-    display:inline-flex; align-items:center; gap:7px;
-    padding:5px 12px; border-radius:999px;
-    font-size:0.74rem; font-weight:700; letter-spacing:0.8px; text-transform:uppercase;
-    color: var(--gold); background: rgba(245,200,76,0.12);
-    border: 1px solid rgba(245,200,76,0.3); margin-bottom:8px;
+.vip-banner p {
+    font-size: 0.84rem;
+    color: #cbd5e1;
+    line-height: 1.5;
 }
 
-.title {
-    font-size:2.75rem; font-weight:900; letter-spacing:3px; line-height:1.05;
-    background: linear-gradient(135deg, #fff3c4 0%, var(--gold) 45%, var(--pink) 100%);
-    -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+.metrics-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 22px;
 }
-.subtitle {
-    font-size:0.98rem; color:var(--text-secondary);
-    margin-bottom:20px; line-height:1.6;
+@media (max-width: 560px) {
+    .metrics-row { grid-template-columns: 1fr; }
+}
+.metric-tile {
+    background: rgba(5, 6, 10, 0.55);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 16px;
+}
+.metric-val {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.45rem;
+    font-weight: 800;
+    color: var(--gold-bright);
+}
+.metric-lbl {
+    font-size: 0.76rem;
+    color: var(--muted);
+    margin-top: 4px;
 }
 
-/* NEW ID NOTICE */
-.new-id-notice {
-    display:flex; align-items:flex-start; gap:14px;
-    padding:16px 18px; border-radius:16px; margin-bottom:22px;
-    background: linear-gradient(135deg, rgba(245,200,76,0.14), rgba(255,176,32,0.07));
-    border: 1px solid rgba(245,200,76,0.45);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.05);
+.spec-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
 }
-.new-id-notice i {
-    color: var(--gold); font-size:1.25rem; margin-top:2px; flex-shrink:0;
+@media (max-width: 560px) {
+    .spec-grid { grid-template-columns: 1fr; }
 }
-.new-id-notice strong {
-    display:block; color: #ffe79a; font-size:0.96rem; margin-bottom:4px; letter-spacing:0.3px;
+.spec-card {
+    padding: 16px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--line);
+    transition: border-color 0.25s ease, transform 0.25s ease;
 }
-.new-id-notice p {
-    color: #d8dceb; font-size:0.86rem; line-height:1.5;
+.spec-card:hover {
+    border-color: rgba(253, 224, 71, 0.4);
+    transform: translateY(-2px);
+}
+.spec-card i {
+    color: #c4b5fd;
+    font-size: 1rem;
+    margin-bottom: 8px;
+}
+.spec-card h3 {
+    font-size: 0.92rem;
+    color: #fff;
+    margin-bottom: 4px;
+}
+.spec-card p {
+    font-size: 0.78rem;
+    color: var(--muted);
+    line-height: 1.45;
 }
 
-.features {
-    display:grid; grid-template-columns:repeat(2,1fr); gap:14px;
+/* RIGHT CONSOLE COLUMN */
+.console-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--line);
 }
-.feature {
-    background: rgba(255,255,255,0.03);
-    padding:16px; border-radius:16px;
-    border:1px solid rgba(255,255,255,0.08);
-    transition: all 0.28s ease;
+.console-head h2 {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.25rem;
+    letter-spacing: 0.04em;
+    color: #fff;
 }
-.feature:hover {
-    transform: translateY(-3px);
-    border-color: rgba(245,200,76,0.5);
-    background: rgba(245,200,76,0.06);
+.locked-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 11px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #05060a;
+    background: linear-gradient(135deg, var(--gold-bright), var(--gold));
 }
-.feature i { font-size:1.35rem; color: var(--gold); margin-bottom:8px; }
-.feature h3 { font-size:0.95rem; color:#fff; margin-bottom:4px; }
-.feature p { font-size:0.78rem; color: var(--text-secondary); line-height:1.4; }
 
-/* LOGIN FORM */
-.login-form {
-    background: var(--bg-card);
-    backdrop-filter: blur(22px);
-    -webkit-backdrop-filter: blur(22px);
-    padding:36px 32px; border-radius:26px;
-    border:1px solid var(--border-card);
-    box-shadow: 0 24px 70px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.06);
-    animation: fadeUp 0.95s ease;
+.smart-locked-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px;
+    border-radius: 14px;
+    margin-bottom: 20px;
+    background: rgba(16, 185, 129, 0.08);
+    border: 1px solid rgba(16, 185, 129, 0.3);
 }
-.form-title {
-    font-size:1.55rem; margin-bottom:10px; font-weight:800;
-    text-align:center;
-    background: linear-gradient(135deg, #fff3c4, var(--gold), var(--pink));
-    -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+.smart-locked-left {
+    display: flex;
+    align-items: center;
+    gap: 11px;
 }
-.form-caption {
-    text-align:center; font-size:0.84rem; color:var(--text-secondary);
-    margin-bottom:22px; padding-bottom:14px;
-    border-bottom:1px solid rgba(255,255,255,0.08);
+.smart-locked-left i {
+    color: var(--emerald);
+    font-size: 1.1rem;
 }
-.form-caption span { color:#ffe79a; font-weight:600; }
+.smart-locked-left strong {
+    display: block;
+    font-size: 0.88rem;
+    color: #ecfdf5;
+}
+.smart-locked-left span {
+    font-size: 0.75rem;
+    color: #a7f3d0;
+}
+.always-chip {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 4px 9px;
+    border-radius: 8px;
+    color: var(--emerald);
+    background: rgba(16, 185, 129, 0.16);
+    border: 1px solid rgba(16, 185, 129, 0.4);
+    white-space: nowrap;
+}
 
-.form-group { position:relative; margin-bottom:20px; }
-.form-group input {
-    width:100%; padding:14px 48px 14px 18px;
-    background: rgba(255,255,255,0.04);
-    border:1.5px solid rgba(255,255,255,0.14);
-    border-radius:14px;
-    color:#fff; font-size:0.98rem;
-    transition: all 0.25s ease;
+.field {
+    position: relative;
+    margin-bottom: 18px;
 }
-.form-group input:focus {
-    outline:none; border-color: var(--gold);
-    background: rgba(255,255,255,0.07);
-    box-shadow: 0 0 0 4px rgba(245,200,76,0.14);
+.field input {
+    width: 100%;
+    padding: 15px 46px 15px 16px;
+    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(5, 6, 10, 0.75);
+    color: #fff;
+    font-size: 0.96rem;
+    transition: border-color 0.22s ease, box-shadow 0.22s ease;
 }
-.form-group label {
-    position:absolute; left:18px; top:50%;
+.field input:focus {
+    outline: none;
+    border-color: var(--gold-bright);
+    box-shadow: 0 0 0 3px rgba(253, 224, 71, 0.14);
+}
+.field label {
+    position: absolute;
+    left: 16px;
+    top: 50%;
     transform: translateY(-50%);
-    color: var(--text-secondary);
-    transition: all 0.25s ease; pointer-events:none;
-    font-size:0.94rem;
+    color: var(--muted);
+    font-size: 0.92rem;
+    pointer-events: none;
+    transition: all 0.2s ease;
 }
-.form-group input:focus + label,
-.form-group input:not(:placeholder-shown) + label {
-    top:-9px; left:14px; font-size:0.75rem;
-    color: var(--gold);
-    background: #0d1224;
-    padding: 0 8px; border-radius:5px;
+.field input:focus + label,
+.field input:not(:placeholder-shown) + label {
+    top: -9px;
+    left: 12px;
+    font-size: 0.72rem;
+    padding: 0 7px;
+    border-radius: 6px;
+    color: var(--gold-bright);
+    background: var(--surface-2);
 }
-.form-group i.field-icon {
-    position:absolute; right:18px; top:50%;
-    transform: translateY(-50%); color: var(--text-secondary);
+.field .icon-right {
+    position: absolute;
+    right: 16px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--muted);
 }
-.toggle-password {
-    position:absolute; right:44px; top:50%;
-    transform: translateY(-50%); cursor:pointer;
-    color: var(--text-secondary); transition: color 0.25s;
+.toggle-pass {
+    position: absolute;
+    right: 42px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--muted);
+    cursor: pointer;
 }
-.toggle-password:hover { color: var(--gold); }
+.toggle-pass:hover { color: var(--gold-bright); }
 
-.btn {
-    width:100%; padding:15px;
-    background: linear-gradient(135deg, #ffe07d, var(--gold) 55%, var(--pink));
-    color:#0a0d1a;
-    border:none; border-radius:14px;
-    font-size:1rem; font-weight:800;
-    cursor:pointer; transition: all 0.28s ease;
-    text-transform:uppercase; letter-spacing:1.1px;
-    box-shadow: 0 10px 28px rgba(245,200,76,0.28);
+.submit-btn {
+    width: 100%;
+    padding: 15px 20px;
+    border: none;
+    border-radius: 14px;
+    cursor: pointer;
+    font-family: 'Syne', sans-serif;
+    font-size: 0.95rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #05060a;
+    background: linear-gradient(125deg, #fde047 0%, #eab308 52%, #a855f7 100%);
+    box-shadow: 0 14px 36px rgba(234, 179, 8, 0.25);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
-.btn:hover { transform: translateY(-2px); box-shadow: 0 14px 36px rgba(245,200,76,0.42); }
-.btn:disabled { opacity:0.6; cursor:not-allowed; transform:none; }
+.submit-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 18px 44px rgba(234, 179, 8, 0.36);
+}
+.submit-btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
 
-.loading {
-    display:inline-block; width:18px; height:18px;
-    border:3px solid rgba(10,13,26,0.25);
-    border-radius:50%; border-top-color:#0a0d1a;
-    animation: spin 0.9s linear infinite;
+.spinner {
+    display: inline-block;
+    width: 18px;
+    height: 18px;
+    border: 3px solid rgba(5, 6, 10, 0.25);
+    border-top-color: #05060a;
+    border-radius: 50%;
+    animation: spin 0.85s linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* ALERTS */
 .alert {
-    padding:13px 16px; border-radius:12px;
-    margin:14px 0; display:none; font-size:0.9rem;
-    animation: slideIn 0.28s ease;
+    display: none;
+    padding: 13px 16px;
+    border-radius: 12px;
+    margin-bottom: 16px;
+    font-size: 0.88rem;
 }
-@keyframes slideIn { from { transform: translateX(-14px); opacity:0; } to { transform:translateX(0); opacity:1; } }
-.alert-success { background: rgba(0,214,143,0.14); border:1px solid rgba(0,214,143,0.4); color:#00e59b; }
-.alert-error   { background: rgba(255,77,103,0.14); border:1px solid rgba(255,77,103,0.4); color:#ff6b81; }
-.alert-warning { background: rgba(255,176,32,0.14); border:1px solid rgba(255,176,32,0.45); color:#ffc658; }
+.alert-success { background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.4); color: #6ee7b7; }
+.alert-error   { background: rgba(244, 63, 94, 0.14); border: 1px solid rgba(244, 63, 94, 0.4); color: #fda4af; }
+.alert-warning { background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.42); color: #fcd34d; }
 
 /* RESULTS */
 .results-section {
-    display:none; margin-top:24px;
-    padding:20px;
-    background: rgba(255,255,255,0.03);
-    border-radius:18px;
-    border:1px solid rgba(245,200,76,0.32);
-    animation: fadeIn 0.4s ease;
-    max-height: 600px; overflow-y:auto;
+    display: none;
+    margin-top: 22px;
+    padding: 18px;
+    border-radius: 18px;
+    background: rgba(5, 6, 10, 0.72);
+    border: 1px solid rgba(253, 224, 71, 0.28);
+    max-height: 600px;
+    overflow-y: auto;
 }
-@keyframes fadeIn { from { opacity:0; transform: translateY(12px); } to { opacity:1; transform:translateY(0); } }
-
 .token-box {
-    background: rgba(5,8,18,0.65);
-    padding:14px; border-radius:12px; margin:10px 0;
-    word-break: break-all; font-family: 'JetBrains Mono', 'Consolas', monospace;
-    font-size:0.81rem; border:1px solid rgba(245,200,76,0.16);
-    transition: all 0.25s ease; color:#e6eaf5;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 13px 14px;
+    margin: 10px 0;
+    word-break: break-all;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.8rem;
+    color: #e2e8f0;
 }
-.token-box:hover { border-color: var(--gold); }
-
 .token-title {
-    color: var(--gold); font-weight:700; margin-bottom:8px;
-    display:flex; align-items:center; justify-content:space-between; gap:10px;
-    font-family: 'Outfit', sans-serif; font-size:0.88rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 0.86rem;
+    font-weight: 700;
+    color: var(--gold-bright);
 }
 .copy-btn {
-    background: linear-gradient(135deg, var(--gold), var(--pink));
-    color:#0a0d1a; border:none;
-    padding:5px 12px; border-radius:7px;
-    cursor:pointer; font-size:0.72rem; font-weight:800;
-    transition: all 0.2s ease;
+    border: none;
+    border-radius: 7px;
+    padding: 5px 11px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+    color: #05060a;
+    background: var(--gold-bright);
 }
-.copy-btn:hover { transform: scale(1.04); }
 
-/* SMART MODE TOGGLE */
-.smart-toggle {
-    display:flex; align-items:center; gap:12px;
-    padding:14px 16px; margin-bottom:20px;
-    background: rgba(245,200,76,0.08);
-    border-radius:14px;
-    border:1px solid rgba(245,200,76,0.25);
-}
-.smart-toggle label { font-size:0.9rem; color:#fff; font-weight:600; cursor:pointer; }
-.switch { position:relative; display:inline-block; width:50px; height:26px; flex-shrink:0; }
-.switch input { opacity:0; width:0; height:0; }
-.slider {
-    position:absolute; cursor:pointer; inset:0;
-    background: rgba(255,255,255,0.16);
-    border-radius:26px; transition:.35s;
-    border:1px solid rgba(245,200,76,0.3);
-}
-.slider:before {
-    position:absolute; content:"";
-    height:18px; width:18px; left:4px; bottom:3px;
-    background:#fff; border-radius:50%; transition:.35s;
-}
-input:checked + .slider {
-    background: linear-gradient(135deg, var(--gold), var(--pink));
-    box-shadow: 0 0 16px rgba(245,200,76,0.45);
-}
-input:checked + .slider:before { transform: translateX(24px); }
-
-/* 2FA Modal */
+/* 2FA MODAL */
 .twofa-modal {
-    display:none; position:fixed; inset:0;
-    background: rgba(6,8,16,0.92);
-    z-index:1000; align-items:center; justify-content:center;
-    padding:20px;
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    background: rgba(3, 4, 8, 0.9);
+    backdrop-filter: blur(12px);
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
 }
 .twofa-content {
-    background: rgba(14,18,34,0.96);
-    backdrop-filter: blur(22px);
-    padding:34px; border-radius:24px;
-    border:1px solid rgba(255,176,32,0.45);
-    box-shadow: 0 30px 80px rgba(0,0,0,0.65);
-    max-width:480px; width:100%;
-    animation: modalIn 0.35s ease;
+    width: 100%;
+    max-width: 460px;
+    padding: 30px;
+    border-radius: 22px;
+    background: var(--surface);
+    border: 1px solid rgba(245, 158, 11, 0.4);
+    box-shadow: 0 30px 90px rgba(0, 0, 0, 0.75);
 }
-@keyframes modalIn { from { opacity:0; transform: scale(0.9); } to { opacity:1; transform: scale(1); } }
-
-.results-section::-webkit-scrollbar { width:6px; }
-.results-section::-webkit-scrollbar-track { background: transparent; }
-.results-section::-webkit-scrollbar-thumb { background: rgba(245,200,76,0.35); border-radius:3px; }
+.modal-actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 18px;
+}
+.cancel-btn {
+    flex: 1;
+    border: 1px solid rgba(244, 63, 94, 0.4);
+    border-radius: 14px;
+    background: rgba(244, 63, 94, 0.14);
+    color: #fda4af;
+    font-weight: 700;
+    cursor: pointer;
+}
 </style>
 </head>
 <body>
 
-<div class="grid-overlay"></div>
-<div class="particles" id="particles"></div>
+<div class="aura-bg"></div>
+<div class="aura-noise"></div>
 
-<div class="container">
-    <div class="hero-section">
-        <div class="brand-top">
-            <div class="brand-emblem">
-                <i class="fas fa-crown"></i>
-            </div>
+<header class="topbar">
+    <div class="topbar-inner">
+        <div class="brand-lockup">
+            <div class="crown-badge"><i class="fas fa-crown"></i></div>
             <div>
-                <div class="brand-pill"><i class="fas fa-sparkles"></i> PRINCE EDITION</div>
-                <h1 class="title">PRINCE</h1>
+                <div class="brand-name">PRINCE</div>
+                <div class="brand-sub">VIP Token Command Console</div>
             </div>
         </div>
-
-        <p class="subtitle">Smart Token Studio — Multiple strategies + Auto 60-day long-lived token conversion &amp; multi-app session export.</p>
-
-        <div class="new-id-notice">
-            <i class="fas fa-circle-info"></i>
-            <div>
-                <strong>Important Notice: Only New ID Tokens Supported</strong>
-                <p>Is tool se <strong>sirf new ID ka hi token niklega</strong>. Purani ya older accounts par login/checkpoint/block aane ke chances zyada rehte hain, isliye fresh ID use karein.</p>
-            </div>
-        </div>
-
-        <div class="features">
-            <div class="feature">
-                <i class="fas fa-shield-alt"></i>
-                <h3>Secure Login</h3>
-                <p>AES-GCM encrypted password</p>
-            </div>
-            <div class="feature">
-                <i class="fas fa-infinity"></i>
-                <h3>Long-Lived</h3>
-                <p>Auto 60-day token</p>
-            </div>
-            <div class="feature">
-                <i class="fas fa-bolt"></i>
-                <h3>Smart Retry</h3>
-                <p>4 methods try kare</p>
-            </div>
-            <div class="feature">
-                <i class="fas fa-sync-alt"></i>
-                <h3>All Apps</h3>
-                <p>Convert to all FB apps</p>
-            </div>
+        <div class="status-cluster">
+            <div class="pill-live"><span class="dot"></span> Smart Mode Always ON</div>
+            <div class="pill-scope"><i class="fas fa-bolt"></i> New IDs Only</div>
         </div>
     </div>
+</header>
 
-    <div class="login-form">
-        <h2 class="form-title">PRINCE Token Extractor</h2>
-        <div class="form-caption">Note: <span>Only new ID</span> se best token output milega.</div>
+<main class="shell">
+    <section class="panel">
+        <div class="aura-kicker"><i class="fas fa-gem"></i> VIP Aura Architecture</div>
+        <h1 class="aura-headline">60-Day Long-Lived Token Engine.</h1>
+        <p class="aura-copy">
+            Dedicated session extraction built for multi-strategy fallback, automatic 60-day token exchange,
+            and clean cookie/app token output — strictly without legacy clutter.
+        </p>
+
+        <div class="vip-banner">
+            <i class="fas fa-shield-halved"></i>
+            <div>
+                <strong>Strict New-Account Policy</strong>
+                <p>Is dashboard se <strong>only new ID ka token niklega</strong>. Purani ya older IDs checkpoint/login block ke kaaran fail ho sakti hain, isliye fresh account hi use karein.</p>
+            </div>
+        </div>
+
+        <div class="metrics-row">
+            <div class="metric-tile">
+                <div class="metric-val">60D</div>
+                <div class="metric-lbl">Auto Long-Lived Validity</div>
+            </div>
+            <div class="metric-tile">
+                <div class="metric-val">4x</div>
+                <div class="metric-lbl">Smart Fallback Chains</div>
+            </div>
+            <div class="metric-tile">
+                <div class="metric-val">6</div>
+                <div class="metric-lbl">Target App Sessions</div>
+            </div>
+        </div>
+
+        <div class="spec-grid">
+            <div class="spec-card">
+                <i class="fas fa-lock"></i>
+                <h3>AES-GCM Payload</h3>
+                <p>Password encryption before dispatch with ephemeral device telemetry.</p>
+            </div>
+            <div class="spec-card">
+                <i class="fas fa-infinity"></i>
+                <h3>Auto Exchange</h3>
+                <p>Short-lived tokens automatically upgrade to 60-day long-lived tokens.</p>
+            </div>
+            <div class="spec-card">
+                <i class="fas fa-layer-group"></i>
+                <h3>Smart Retry</h3>
+                <p>Cycles FB4A, Messenger, FB Lite, and retry passes automatically.</p>
+            </div>
+            <div class="spec-card">
+                <i class="fas fa-cubes"></i>
+                <h3>App Matrix</h3>
+                <p>Converts sessions across Android, Messenger, Lite, Ads &amp; Pages.</p>
+            </div>
+        </div>
+    </section>
+
+    <section class="panel">
+        <div class="console-head">
+            <h2>Extractor</h2>
+            <span class="locked-badge"><i class="fas fa-infinity"></i> 60D Auto</span>
+        </div>
+
+        <div class="smart-locked-bar">
+            <div class="smart-locked-left">
+                <i class="fas fa-circle-check"></i>
+                <div>
+                    <strong>Smart Mode (auto long-lived token)</strong>
+                    <span>Always active — 60-day token extraction enforced</span>
+                </div>
+            </div>
+            <span class="always-chip">ALWAYS ON</span>
+        </div>
 
         <div class="alert" id="alert"></div>
 
         <form id="loginForm">
-            <div class="smart-toggle">
-                <label class="switch">
-                    <input type="checkbox" id="smartMode" checked>
-                    <span class="slider"></span>
-                </label>
-                <label for="smartMode">Smart Mode (auto long-lived token)</label>
-            </div>
+            <input type="hidden" id="smartMode" value="true">
 
-            <div class="form-group">
+            <div class="field">
                 <input type="text" id="email" placeholder=" " required>
-                <label>Email / Phone</label>
-                <i class="fas fa-user-circle field-icon"></i>
+                <label>New ID Email / Phone</label>
+                <i class="fas fa-user-astronaut icon-right"></i>
             </div>
 
-            <div class="form-group">
+            <div class="field">
                 <input type="password" id="password" placeholder=" " required>
                 <label>Password</label>
-                <i class="fas fa-lock field-icon"></i>
-                <span class="toggle-password" onclick="togglePassword()">
+                <i class="fas fa-key icon-right"></i>
+                <span class="toggle-pass" onclick="togglePassword()">
                     <i class="fas fa-eye"></i>
                 </span>
             </div>
 
-            <button type="submit" class="btn" id="loginBtn">
-                <span id="btnText">Extract Token</span>
-                <span id="btnLoading" class="loading" style="display:none;"></span>
+            <button type="submit" class="submit-btn" id="loginBtn">
+                <span id="btnText">Launch Extraction</span>
+                <span id="btnLoading" class="spinner" style="display:none;"></span>
             </button>
         </form>
 
         <div class="results-section" id="results">
-            <h3 style="color: var(--gold); margin-bottom:15px; text-align:center;">
-                <i class="fas fa-check-circle"></i> Login Successful
+            <h3 style="color: var(--gold-bright); margin-bottom:14px; font-size:0.98rem;">
+                <i class="fas fa-check-circle"></i> Session Extracted
             </h3>
             <div id="tokenInfoBadge"></div>
             <div id="longLivedBox"></div>
@@ -894,7 +1125,7 @@ input:checked + .slider:before { transform: translateX(24px); }
             </div>
             <div class="token-box">
                 <div class="token-title">
-                    <span><i class="fas fa-cookie"></i> Cookies</span>
+                    <span><i class="fas fa-cookie-bite"></i> Cookies</span>
                     <button class="copy-btn" onclick="copyToken('cookiesText')">Copy</button>
                 </div>
                 <div id="cookiesText"></div>
@@ -902,50 +1133,31 @@ input:checked + .slider:before { transform: translateX(24px); }
             <div id="convertedTokens"></div>
             <div id="attemptsLog"></div>
         </div>
-    </div>
-</div>
+    </section>
+</main>
 
 <!-- 2FA Modal -->
 <div class="twofa-modal" id="twofaModal">
     <div class="twofa-content">
-        <h2 style="color: var(--warning); margin-bottom:15px; text-align:center;">
-            <i class="fas fa-shield-alt"></i> 2FA Required
+        <h2 style="color: var(--amber); margin-bottom:12px; text-align:center;">
+            <i class="fas fa-shield-alt"></i> 2FA Verification
         </h2>
-        <p style="margin-bottom:25px; color: var(--text-secondary); text-align:center; font-size:0.9rem;">
+        <p style="margin-bottom:22px; color: var(--muted); text-align:center; font-size:0.88rem;">
             Facebook ने OTP भेजा है। WhatsApp/Mobile check करें और code डालें।
         </p>
-        <div class="form-group">
+        <div class="field">
             <input type="text" id="otpCode" placeholder=" " maxlength="8">
             <label>Enter OTP Code</label>
-            <i class="fas fa-sms field-icon"></i>
+            <i class="fas fa-sms icon-right"></i>
         </div>
-        <div style="display:flex; gap:12px; margin-top:20px;">
-            <button class="btn" onclick="submitOTP()" style="flex:1;">Verify</button>
-            <button class="btn" onclick="close2FAModal()"
-                    style="flex:1; background: rgba(255,77,103,0.22); color:#ff6b81;
-                    box-shadow: 0 8px 25px rgba(255,77,103,0.2);">Cancel</button>
+        <div class="modal-actions">
+            <button class="submit-btn" onclick="submitOTP()" style="flex:1;">Verify</button>
+            <button class="cancel-btn" onclick="close2FAModal()">Cancel</button>
         </div>
     </div>
 </div>
 
 <script>
-// Particles
-(function initParticles() {
-    const wrap = document.getElementById('particles');
-    for (let i = 0; i < 36; i++) {
-        const p = document.createElement('div');
-        p.className = 'particle';
-        const s = Math.random() * 3.5 + 1;
-        p.style.width = s + 'px';
-        p.style.height = s + 'px';
-        p.style.left = Math.random() * 100 + '%';
-        p.style.top = (Math.random() * 100 + 100) + '%';
-        p.style.animationDelay = (Math.random() * 20) + 's';
-        p.style.animationDuration = (16 + Math.random() * 14) + 's';
-        wrap.appendChild(p);
-    }
-})();
-
 function showAlert(msg, type) {
     const a = document.getElementById('alert');
     a.textContent = msg;
@@ -956,14 +1168,14 @@ function showAlert(msg, type) {
 
 function togglePassword() {
     const inp = document.getElementById('password');
-    const ic = document.querySelector('.toggle-password i');
+    const ic = document.querySelector('.toggle-pass i');
     if (inp.type === 'password') { inp.type = 'text'; ic.className = 'fas fa-eye-slash'; }
     else { inp.type = 'password'; ic.className = 'fas fa-eye'; }
 }
 
 function copyToken(id) {
     const t = document.getElementById(id).textContent;
-    navigator.clipboard.writeText(t).then(() => showAlert('Copied!', 'success'));
+    navigator.clipboard.writeText(t).then(() => showAlert('Copied to clipboard.', 'success'));
 }
 
 let twofaData = null;
@@ -980,7 +1192,7 @@ function close2FAModal() {
 function setLoading(on) {
     const btn = document.getElementById('loginBtn');
     btn.disabled = on;
-    document.getElementById('btnText').style.display = on ? 'none' : 'block';
+    document.getElementById('btnText').style.display = on ? 'none' : 'inline';
     document.getElementById('btnLoading').style.display = on ? 'inline-block' : 'none';
 }
 
@@ -1008,10 +1220,10 @@ function showResults(data) {
         const i = data.token_info;
         const exp = i.expires_at ? new Date(i.expires_at * 1000).toLocaleString() : 'Never';
         infoWrap.innerHTML = `
-            <div style="background: rgba(56,232,255,0.09); padding:12px 16px; border-radius:12px;
-                        margin-bottom:12px; font-size:0.82rem; color:#c8d0e5;
-                        border:1px solid rgba(56,232,255,0.28);">
-                <b style="color:#38e8ff;">Token Info</b><br>
+            <div style="background: rgba(139,92,246,0.12); padding:12px 15px; border-radius:12px;
+                        margin-bottom:12px; font-size:0.82rem; color:#e2e8f0;
+                        border:1px solid rgba(139,92,246,0.35);">
+                <b style="color:#c4b5fd;">Token Telemetry</b><br>
                 App: <b>${i.app_id || '-'}</b> &nbsp;|&nbsp;
                 Valid: <b>${i.is_valid ? 'Yes' : 'No'}</b> &nbsp;|&nbsp;
                 Expires: <b>${exp}</b>
@@ -1021,13 +1233,13 @@ function showResults(data) {
     const llWrap = document.getElementById('longLivedBox');
     if (data.long_lived_token) {
         llWrap.innerHTML = `
-            <div class="token-box" style="border-color:var(--gold); background: rgba(245,200,76,0.08);">
+            <div class="token-box" style="border-color:rgba(253,224,71,0.55); background: rgba(234,179,8,0.08);">
                 <div class="token-title">
                     <span><i class="fas fa-infinity"></i> Long-Lived Token (60 days)</span>
                     <button class="copy-btn" onclick="copyToken('llText')">Copy</button>
                 </div>
                 <div id="llText">${data.long_lived_token.access_token}</div>
-                <div style="font-size:0.74rem; color:var(--gold); margin-top:8px;">
+                <div style="font-size:0.74rem; color:#fde047; margin-top:8px;">
                     ${data.long_lived_token.note || ''}
                 </div>
             </div>`;
@@ -1045,7 +1257,7 @@ function showResults(data) {
             FB_LITE:'FB Lite', MESSENGER_LITE:'Messenger Lite',
             ADS_MANAGER_ANDROID:'Ads Manager', PAGES_MANAGER_ANDROID:'Pages Manager'
         };
-        let html = '<h4 style="color:var(--gold); margin:15px 0 8px; font-size:0.9rem;">' +
+        let html = '<h4 style="color:var(--gold-bright); margin:15px 0 8px; font-size:0.88rem;">' +
                    '<i class="fas fa-exchange-alt"></i> Converted Tokens</h4>';
         for (const [k, v] of Object.entries(data.converted_tokens)) {
             html += `<div class="token-box">
@@ -1061,18 +1273,18 @@ function showResults(data) {
 
     const log = document.getElementById('attemptsLog');
     if (data.attempts && data.attempts.length) {
-        let html = '<div style="margin-top:15px; font-size:0.76rem; color:var(--text-secondary);">' +
-                   '<b>Smart Mode Log:</b><br>';
+        let html = '<div style="margin-top:14px; font-size:0.75rem; color:var(--muted);">' +
+                   '<b style="color:#e2e8f0;">Smart Mode Log:</b><br>';
         data.attempts.forEach(a => {
-            const label = a.status === 'success' ? '[OK]' : (a.status === '2fa' ? '[2FA]' : '[FAIL]');
-            html += `${label} ${a.method} (${a.client}) -> ${a.status}<br>`;
+            const tag = a.status === 'success' ? '[OK]' : (a.status === '2fa' ? '[2FA]' : '[FAIL]');
+            html += `${tag} ${a.method} (${a.client}) -> ${a.status}<br>`;
         });
         html += `</div>`;
         log.innerHTML = html;
     } else { log.innerHTML = ''; }
 
     document.getElementById('results').style.display = 'block';
-    showAlert('Token extracted!', 'success');
+    showAlert('60-day long-lived token flow completed.', 'success');
 }
 
 document.getElementById('loginForm').addEventListener('submit', function(e) {
@@ -1086,7 +1298,7 @@ document.getElementById('loginForm').addEventListener('submit', function(e) {
         headers: {'Content-Type':'application/json'},
         body: JSON.stringify({
             email, password,
-            smart: document.getElementById('smartMode').checked
+            smart: true
         })
     })
     .then(r => r.json())
@@ -1127,7 +1339,7 @@ def login():
         data = request.get_json()
         email = data.get('email')
         password = data.get('password')
-        smart = data.get('smart', True)
+        smart = True
 
         if not email or not password:
             return jsonify({'success': False, 'error': 'Email and password required'})
@@ -1271,7 +1483,7 @@ threading.Thread(target=cleanup_sessions, daemon=True).start()
 # ===========================================
 if __name__ == '__main__':
     print("=" * 60)
-    print("  PRINCE — Smart Token Extractor (New IDs Only)")
+    print("  PRINCE VIP — Smart Token Extractor (Always ON)")
     print("=" * 60)
     port = int(os.environ.get("PORT", 5000))
     host = os.environ.get("HOST", "0.0.0.0")
