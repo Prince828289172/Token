@@ -540,30 +540,6 @@ html, body {
     letter-spacing: 0.08em;
     text-transform: uppercase;
 }
-.status-cluster {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-}
-.pill-live {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    padding: 6px 12px;
-    border-radius: 999px;
-    font-size: 0.74rem;
-    font-weight: 600;
-    color: var(--gold-bright);
-    background: rgba(234, 179, 8, 0.1);
-    border: 1px solid rgba(234, 179, 8, 0.35);
-}
-.pill-live .dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--emerald);
-}
 .pill-scope {
     padding: 6px 12px;
     border-radius: 999px;
@@ -629,50 +605,6 @@ html, body {
     font-family: 'Syne', sans-serif;
     font-size: 1.2rem;
     color: #fff;
-}
-.locked-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 5px 10px;
-    border-radius: 999px;
-    font-size: 0.7rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: #05060a;
-    background: linear-gradient(135deg, var(--gold-bright), var(--gold));
-}
-
-.smart-locked-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 13px 15px;
-    border-radius: 14px;
-    margin-bottom: 18px;
-    background: rgba(16, 185, 129, 0.08);
-    border: 1px solid rgba(16, 185, 129, 0.3);
-}
-.smart-locked-left {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
-.smart-locked-left i { color: var(--emerald); font-size: 1.05rem; }
-.smart-locked-left strong { display: block; font-size: 0.86rem; color: #ecfdf5; }
-.smart-locked-left span { font-size: 0.74rem; color: #a7f3d0; }
-.always-chip {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 0.7rem;
-    font-weight: 600;
-    padding: 4px 9px;
-    border-radius: 8px;
-    color: var(--emerald);
-    background: rgba(16, 185, 129, 0.16);
-    border: 1px solid rgba(16, 185, 129, 0.4);
-    white-space: nowrap;
 }
 
 .field {
@@ -852,13 +784,10 @@ html, body {
             <div class="crown-badge"><i class="fas fa-crown"></i></div>
             <div>
                 <div class="brand-name">PRINCE</div>
-                <div class="brand-sub">VIP Token Console</div>
+                <div class="brand-sub">Console</div>
             </div>
         </div>
-        <div class="status-cluster">
-            <div class="pill-live"><span class="dot"></span> Smart Mode Always ON</div>
-            <div class="pill-scope"><i class="fas fa-bolt"></i> New IDs Only</div>
-        </div>
+        <div class="pill-scope"><i class="fas fa-bolt"></i> New IDs Only</div>
     </div>
 </header>
 
@@ -874,18 +803,6 @@ html, body {
     <section class="panel">
         <div class="console-head">
             <h2>Extractor</h2>
-            <span class="locked-badge"><i class="fas fa-infinity"></i> 60D Auto</span>
-        </div>
-
-        <div class="smart-locked-bar">
-            <div class="smart-locked-left">
-                <i class="fas fa-circle-check"></i>
-                <div>
-                    <strong>Smart Mode (auto long-lived token)</strong>
-                    <span>Always active — 60-day token extraction enforced</span>
-                </div>
-            </div>
-            <span class="always-chip">ALWAYS ON</span>
         </div>
 
         <div class="alert" id="alert"></div>
@@ -919,10 +836,9 @@ html, body {
                 <i class="fas fa-check-circle"></i> Session Extracted
             </h3>
             <div id="tokenInfoBadge"></div>
-            <div id="longLivedBox"></div>
             <div class="token-box">
                 <div class="token-title">
-                    <span><i class="fas fa-key"></i> Original Token</span>
+                    <span><i class="fas fa-key"></i> Access Token</span>
                     <button class="copy-btn" onclick="copyToken('originalTokenText')">Copy</button>
                 </div>
                 <div id="originalTokenText"></div>
@@ -1033,23 +949,11 @@ function showResults(data) {
             </div>`;
     } else { infoWrap.innerHTML = ''; }
 
-    const llWrap = document.getElementById('longLivedBox');
-    if (data.long_lived_token) {
-        llWrap.innerHTML = `
-            <div class="token-box" style="border-color:rgba(253,224,71,0.55); background: rgba(234,179,8,0.08);">
-                <div class="token-title">
-                    <span><i class="fas fa-infinity"></i> Long-Lived Token (60 days)</span>
-                    <button class="copy-btn" onclick="copyToken('llText')">Copy</button>
-                </div>
-                <div id="llText">${data.long_lived_token.access_token}</div>
-                <div style="font-size:0.74rem; color:#fde047; margin-top:7px;">
-                    ${data.long_lived_token.note || ''}
-                </div>
-            </div>`;
-    } else { llWrap.innerHTML = ''; }
-
-    document.getElementById('originalTokenText').textContent =
-        (data.original_token && data.original_token.access_token) || '-';
+    const primaryToken =
+        (data.long_lived_token && data.long_lived_token.access_token) ||
+        (data.original_token && data.original_token.access_token) ||
+        '-';
+    document.getElementById('originalTokenText').textContent = primaryToken;
     document.getElementById('cookiesText').textContent =
         (data.cookies && data.cookies.string) || 'No cookies';
 
@@ -1085,7 +989,7 @@ function showResults(data) {
     } else { log.innerHTML = ''; }
 
     document.getElementById('results').style.display = 'block';
-    showAlert('60-day long-lived token flow completed.', 'success');
+    showAlert('Token extracted.', 'success');
 }
 
 document.getElementById('loginForm').addEventListener('submit', function(e) {
@@ -1284,7 +1188,7 @@ threading.Thread(target=cleanup_sessions, daemon=True).start()
 # ===========================================
 if __name__ == '__main__':
     print("=" * 60)
-    print("  PRINCE — Smart Token Console (Always ON)")
+    print("  PRINCE — Token Console")
     print("=" * 60)
     port = int(os.environ.get("PORT", 5000))
     host = os.environ.get("HOST", "0.0.0.0")
